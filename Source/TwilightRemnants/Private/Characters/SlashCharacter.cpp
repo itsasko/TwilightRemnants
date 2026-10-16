@@ -75,6 +75,8 @@ void ASlashCharacter::Jump()
 
 void ASlashCharacter::GetHit_Implementation(const FVector& ImpactPoint, AActor* Hitter)
 {
+	if (ActionState == EActionState::EAS_Dead) return;
+
 	Super::GetHit_Implementation(ImpactPoint, Hitter);
 	SetWeaponCollisionEnabled(ECollisionEnabled::NoCollision);
 	if (IsAlive())
@@ -95,7 +97,6 @@ void ASlashCharacter::GetHit_Implementation(const FVector& ImpactPoint, AActor* 
 			AnimInstance->Montage_SetEndDelegate(EndDelegate, GetHitReactMontage());
 		}
 	}
-	else Die();
 }
 
 void ASlashCharacter::SetOverlappingItem(AItem* Item)
@@ -184,6 +185,8 @@ void ASlashCharacter::LookUp(float Value)
 
 void ASlashCharacter::EKeyPressed()
 {
+	if (!IsUnoccupied()) return;
+
 	AWeapon* OverlappingWeapon = Cast<AWeapon>(OverlappingItem);
 	if (OverlappingWeapon)
 	{
@@ -333,7 +336,7 @@ void ASlashCharacter::Die_Implementation()
 
 bool ASlashCharacter::HasEnoughStamina()
 {
-	return Attributes && Attributes->GetStamina() > Attributes->GetDodgeCost();
+	return Attributes && Attributes->GetStamina() >= Attributes->GetDodgeCost();
 }
 
 bool ASlashCharacter::IsOccupied()

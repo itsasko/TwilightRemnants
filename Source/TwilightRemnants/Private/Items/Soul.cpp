@@ -28,9 +28,19 @@ void ASoul::BeginPlay()
 	ObjectTypes.Add(EObjectTypeQuery::ObjectTypeQuery1);
 	TArray<AActor*> ActorsToIgnore;
 	ActorsToIgnore.Add(GetOwner());
-	ActorsToIgnore.Add(GetOwner());
 	FHitResult HitResult;
-	DesiredZ = HitResult.ImpactPoint.Z + 50;
+	UKismetSystemLibrary::LineTraceSingleForObjects(
+		this,
+		Start,
+		End,
+		ObjectTypes,
+		false,
+		ActorsToIgnore,
+		EDrawDebugTrace::None,
+		HitResult,
+		true
+	);
+	DesiredZ = HitResult.bBlockingHit ? HitResult.ImpactPoint.Z + 50.f : Start.Z;
 }
 
 void ASoul::OnSphereOverlap(UPrimitiveComponent* OverlappedComponent, AActor* OtherActor, UPrimitiveComponent* OtherComp, int32 OtherBodyIndex, bool bFromSweep, const FHitResult& SweepResult)

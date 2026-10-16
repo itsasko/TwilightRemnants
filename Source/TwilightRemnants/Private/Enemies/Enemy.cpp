@@ -51,7 +51,10 @@ float AEnemy::TakeDamage(float DamageAmount, FDamageEvent const& DamageEvent, AC
 	if (IsDead()) return 0.f;
 
 	HandleDamage(DamageAmount);
-	CombatTarget = EventInstigator->GetPawn();
+	if (EventInstigator && EventInstigator->GetPawn())
+	{
+		CombatTarget = EventInstigator->GetPawn();
+	}
 
 	if (Attributes && Attributes->IsAlive())
 	{
@@ -78,6 +81,11 @@ void AEnemy::Destroyed()
 	{
 		EquippedWeapon->Destroy();
 	}
+	if (SecondaryEquippedWeapon)
+	{
+		SecondaryEquippedWeapon->Destroy();
+	}
+	Super::Destroyed();
 }
 
 void AEnemy::GetHit_Implementation(const FVector& ImpactPoint, AActor* Hitter)
@@ -85,16 +93,25 @@ void AEnemy::GetHit_Implementation(const FVector& ImpactPoint, AActor* Hitter)
 	if (IsDead()) return;
 
 	SetWeaponCollisionEnabled(ECollisionEnabled::NoCollision);
+	SetWeaponCollisionEnabled(ECollisionEnabled::NoCollision, true);
 	StopAttackMontage();
 
 	Super::GetHit_Implementation(ImpactPoint, Hitter);
-	if (!IsDead()) ShowHealthBar();
+	if (IsDead()) return;
+
+	ShowHealthBar();
 	ClearPatrolTimer();
 	ClearAttackTimer();
 
+	// The interrupted attack montage won't fire AttackEnd, so leave the Engaged state here
+	GetCharacterMovement()->bOrientRotationToMovement = true;
 	if (IsInsideAttackRadius())
 	{
-		if (!IsDead()) StartAttackTimer();
+		StartAttackTimer();
+	}
+	else
+	{
+		ChaseTarget();
 	}
 }
 
@@ -121,6 +138,7 @@ void AEnemy::Die_Implementation()
 	SetLifeSpan(DeathLifeSpan);
 	GetCharacterMovement()->bOrientRotationToMovement = false;
 	SetWeaponCollisionEnabled(ECollisionEnabled::NoCollision);
+	SetWeaponCollisionEnabled(ECollisionEnabled::NoCollision, true);
 	if (EnemyController)
 	{
 		EnemyController->StopMovement();
@@ -193,7 +211,7 @@ void AEnemy::CheckPatrolTarget()
 	{
 		PatrolTarget = ChoosePatrolTarget();
 		const float WaitTime = FMath::RandRange(PatrolWaitMin, PatrolWaitMax);
-		GetWorldTimerManager().SetTimer(PatrolTimer, this, &AEnemy::PatrolTimerFinished, PatrolWaitMax);
+		GetWorldTimerManager().SetTimer(PatrolTimer, this, &AEnemy::PatrolTimerFinished, WaitTime);
 	}
 }
 
@@ -348,17 +366,22 @@ AActor* AEnemy::ChoosePatrolTarget()
 void AEnemy::SpawnDefaultWeapon()
 {
 	UWorld* World = GetWorld();
-	if (World && WeaponClass)
+	if (World == nullptr || WeaponClass == nullptr) return;
+
+	AWeapon* DefaultWeapon = World->SpawnActor<AWeapon>(WeaponClass);
+	if (DefaultWeapon)
 	{
-		AWeapon* DefaultWeapon = World->SpawnActor<AWeapon>(WeaponClass);
 		DefaultWeapon->Equip(GetMesh(), FName("WeaponSocket"), this, this);
 		EquippedWeapon = DefaultWeapon;
 	}
 	if (GetMesh()->DoesSocketExist(FName("WeaponSocket_Second")))
 	{
 		AWeapon* SecondaryWeapon = World->SpawnActor<AWeapon>(WeaponClass);
-		SecondaryWeapon->Equip(GetMesh(), FName("WeaponSocket_Second"), this, this);
-		SecondaryEquippedWeapon = SecondaryWeapon;
+		if (SecondaryWeapon)
+		{
+			SecondaryWeapon->Equip(GetMesh(), FName("WeaponSocket_Second"), this, this);
+			SecondaryEquippedWeapon = SecondaryWeapon;
+		}
 	}
 }
 

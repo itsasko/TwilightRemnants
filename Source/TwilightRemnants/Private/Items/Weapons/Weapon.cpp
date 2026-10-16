@@ -128,10 +128,10 @@ void AWeapon::BoxTrace(FHitResult& BoxHit)
 		ActorsToIgnore.AddUnique(GetOwner());
 	}
 
-	//for (AActor* Actor : IgnoredActors)
-	//{
-	//	ActorsToIgnore.AddUnique(Actor);
-	//}
+	for (AActor* Actor : IgnoredActors)
+	{
+		ActorsToIgnore.AddUnique(Actor);
+	}
 
 	UKismetSystemLibrary::BoxTraceSingle(
 		this,
@@ -146,5 +146,8 @@ void AWeapon::BoxTrace(FHitResult& BoxHit)
 		BoxHit,
 		true
 	);
-	IgnoredActors.AddUnique(BoxHit.GetActor());
+	if (BoxHit.GetActor())
+	{
+		IgnoredActors.AddUnique(BoxHit.GetActor());
+	}
 }

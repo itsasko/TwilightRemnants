@@ -9,6 +9,7 @@ void UAttributeComponent::BeginPlay()
 {
 	Super::BeginPlay();
 	Health = MaxHealth;
+	Stamina = MaxStamina;
 }
 
 void UAttributeComponent::ReceiveDamage(float Damage)

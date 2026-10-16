@@ -38,6 +38,10 @@ void ABreakableActor::GetHit_Implementation(const FVector& ImpactPoint, AActor* 
 {
 	if (bBroken) return;
 	bBroken = true;
+	if (Capsule)
+	{
+		Capsule->SetCollisionResponseToChannel(ECollisionChannel::ECC_Pawn, ECollisionResponse::ECR_Ignore);
+	}
 	UWorld* World = GetWorld();
 	if (World && TreasureClasses.Num() > 0)
 	{

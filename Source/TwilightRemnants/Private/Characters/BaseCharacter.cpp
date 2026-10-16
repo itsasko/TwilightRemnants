@@ -20,9 +20,9 @@ void ABaseCharacter::BeginPlay()
 
 void ABaseCharacter::GetHit_Implementation(const FVector& ImpactPoint, AActor* Hitter)
 {
-	if (IsAlive() && Hitter)
+	if (IsAlive())
 	{
-		if(Hitter) DirectionalHitReact(Hitter->GetActorLocation());
+		if (Hitter) DirectionalHitReact(Hitter->GetActorLocation());
 	}
 	else Die();
 
@@ -121,7 +121,7 @@ void ABaseCharacter::StopAttackMontage()
 
 FVector ABaseCharacter::GetTranslationWarpTarget()
 {
-	if (CombatTarget == nullptr) return FVector();
+	if (CombatTarget == nullptr) return GetActorLocation();
 
 	const FVector CombatTargetLocation = CombatTarget->GetActorLocation();
 	const FVector Location = GetActorLocation();
@@ -138,7 +138,7 @@ FVector ABaseCharacter::GetRotationWarpTarget()
 	{
 		return CombatTarget->GetActorLocation();
 	}
-	return FVector();
+	return GetActorLocation() + GetActorForwardVector();
 }
 
 void ABaseCharacter::DisableCapsule()
@@ -151,7 +151,7 @@ void ABaseCharacter::DirectionalHitReact(const FVector& ImpactPoint)
 	const FVector Forward = GetActorForwardVector();
 	// Lower the impact point to the enemy's Z 
 	const FVector ImpactLowered(ImpactPoint.X, ImpactPoint.Y, GetActorLocation().Z);
-	const FVector ToHit = (ImpactPoint - GetActorLocation()).GetSafeNormal();
+	const FVector ToHit = (ImpactLowered - GetActorLocation()).GetSafeNormal();
 
 	// Forward * ToHit = |Forward| |ToHit| cos(theta)
 	// |Forward| = 1, |ToHit| = 1, so Forward * ToHit = cos(theta)
