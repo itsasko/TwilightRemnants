@@ -16,10 +16,13 @@
 #include "TwilightRemnantsLog.h"
 #include "TwilightRemnantsTags.h"
 #include "Characters/SocketNames.h"
+#include "Enemies/Enemy.h"
+#include "Kismet/KismetSystemLibrary.h"
 
 ASlashCharacter::ASlashCharacter()
 {
-	PrimaryActorTick.bCanEverTick = false;
+	// Ticks only to steer the camera while locked on
+	PrimaryActorTick.bCanEverTick = true;
 
 	GetCharacterMovement()->bOrientRotationToMovement = true;
 	bUseControllerRotationPitch = false;
@@ -45,6 +48,12 @@ ASlashCharacter::ASlashCharacter()
 	Hair->AttachmentName = FString("head");
 }
 
+void ASlashCharacter::Tick(float DeltaTime)
+{
+	Super::Tick(DeltaTime);
+	UpdateLockOnCamera(DeltaTime);
+}
+
 void ASlashCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
 {
 	Super::SetupPlayerInputComponent(PlayerInputComponent);
@@ -67,6 +76,7 @@ void ASlashCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComp
 		EnhancedInput->BindAction(SprintAction, ETriggerEvent::Started, this, &ASlashCharacter::StartSprint);
 		EnhancedInput->BindAction(SprintAction, ETriggerEvent::Completed, this, &ASlashCharacter::StopSprint);
 	}
+	if (LockOnAction) EnhancedInput->BindAction(LockOnAction, ETriggerEvent::Started, this, &ASlashCharacter::ToggleLockOn);
 }
 
 void ASlashCharacter::NotifyControllerChanged()
@@ -158,6 +168,9 @@ void ASlashCharacter::Move(const FInputActionValue& Value)
 
 void ASlashCharacter::Look(const FInputActionValue& Value)
 {
+	// The camera follows the locked target instead
+	if (bLockedOn) return;
+
 	const FVector2D LookAxisVector = Value.Get<FVector2D>();
 	AddControllerYawInput(LookAxisVector.X);
 	AddControllerPitchInput(LookAxisVector.Y);
@@ -223,6 +236,7 @@ void ASlashCharacter::StartSprint()
 
 	bIsSprinting = true;
 	GetCharacterMovement()->MaxWalkSpeed = SprintSpeed;
+	UpdateRotationMode();
 
 	constexpr float DrainInterval = 0.1f;
 	GetWorldTimerManager().SetTimer(SprintStaminaTimer, this, &ASlashCharacter::DrainSprintStamina, DrainInterval, true);
@@ -235,6 +249,8 @@ void ASlashCharacter::StopSprint()
 
 	bIsSprinting = false;
 	GetCharacterMovement()->MaxWalkSpeed = WalkSpeed;
+	UpdateRotationMode();
+	UpdateSprintAnimation();
 }
 
 void ASlashCharacter::DrainSprintStamina()
@@ -251,7 +267,172 @@ void ASlashCharacter::DrainSprintStamina()
 	if (Attributes->GetStamina() <= 0.f)
 	{
 		StopSprint();
+		return;
 	}
+	UpdateSprintAnimation();
+}
+
+void ASlashCharacter::UpdateSprintAnimation()
+{
+	UAnimInstance* AnimInstance = GetMesh()->GetAnimInstance();
+	if (AnimInstance == nullptr) return;
+
+	const bool bArmed = CharacterState != ECharacterState::ECS_Unequipped;
+	UAnimMontage* Wanted = (bArmed && ArmedSprintMontage) ? ArmedSprintMontage.Get() : SprintMontage.Get();
+
+	const bool bMovingOnGround = GetVelocity().SizeSquared2D() > FMath::Square(10.f) && !GetCharacterMovement()->IsFalling();
+	const bool bWantSprintAnim = Wanted && bIsSprinting && bMovingOnGround && ActionState == EActionState::EAS_Unoccupied;
+
+	// Stop whichever sprint loop no longer fits (sprint ended, or the weapon was drawn or sheathed)
+	for (UAnimMontage* Montage : { SprintMontage.Get(), ArmedSprintMontage.Get() })
+	{
+		if (Montage && AnimInstance->Montage_IsPlaying(Montage) && (!bWantSprintAnim || Montage != Wanted))
+		{
+			AnimInstance->Montage_Stop(Montage->BlendOut.GetBlendTime(), Montage);
+		}
+	}
+
+	if (bWantSprintAnim && !AnimInstance->Montage_IsPlaying(Wanted))
+	{
+		// Never cut off an attack, dodge or equip; try again on the next update
+		if (AnimInstance->IsAnyMontagePlaying()) return;
+
+		AnimInstance->Montage_Play(Wanted, SprintMontagePlayRate);
+		const FName Section = Wanted->GetSectionName(0);
+		AnimInstance->Montage_SetNextSection(Section, Section, Wanted);
+	}
+}
+
+void ASlashCharacter::ToggleLockOn()
+{
+	if (bLockedOn)
+	{
+		ClearLockOn();
+		return;
+	}
+	if (ActionState == EActionState::EAS_Dead) return;
+
+	if (AActor* Target = FindLockOnTarget())
+	{
+		LockOnTo(Target);
+	}
+}
+
+void ASlashCharacter::LockOnTo(AActor* Target)
+{
+	AEnemy* PreviousEnemy = Cast<AEnemy>(LockedTarget.Get());
+	if (PreviousEnemy && PreviousEnemy != Target)
+	{
+		PreviousEnemy->SetLockedOn(false);
+	}
+
+	LockedTarget = Target;
+	bLockedOn = true;
+	CombatTarget = Target; // attack motion warping aims at the locked target
+	if (AEnemy* Enemy = Cast<AEnemy>(Target))
+	{
+		Enemy->SetLockedOn(true);
+	}
+	UpdateRotationMode();
+	OnLockOnTargetChanged(Target);
+}
+
+void ASlashCharacter::ClearLockOn()
+{
+	if (!bLockedOn) return;
+
+	if (AEnemy* Enemy = Cast<AEnemy>(LockedTarget.Get()))
+	{
+		Enemy->SetLockedOn(false);
+	}
+	LockedTarget.Reset();
+	bLockedOn = false;
+	CombatTarget = nullptr;
+	UpdateRotationMode();
+	OnLockOnTargetChanged(nullptr);
+}
+
+bool ASlashCharacter::IsValidLockOnTarget(const AActor* Target, float MaxDistance) const
+{
+	if (!IsValid(Target) || Target == this) return false;
+	if (!TwilightRemnantsTags::ActorHasTag(Target, TwilightRemnantsTags::Faction_Enemy)) return false;
+	if (TwilightRemnantsTags::ActorHasTag(Target, TwilightRemnantsTags::State_Dead)) return false;
+	return FVector::DistSquared(Target->GetActorLocation(), GetActorLocation()) <= FMath::Square(MaxDistance);
+}
+
+AActor* ASlashCharacter::FindLockOnTarget(const AActor* Ignore) const
+{
+	TArray<AActor*> Candidates;
+	const TArray<TEnumAsByte<EObjectTypeQuery>> ObjectTypes = { UEngineTypes::ConvertToObjectType(ECollisionChannel::ECC_Pawn) };
+	const TArray<AActor*> ActorsToIgnore = { const_cast<ASlashCharacter*>(this) };
+	UKismetSystemLibrary::SphereOverlapActors(this, GetActorLocation(), LockOnRadius, ObjectTypes, nullptr, ActorsToIgnore, Candidates);
+
+	const FVector ViewLocation = ViewCamera->GetComponentLocation();
+	const FVector ViewForward = GetControlRotation().Vector();
+
+	AActor* BestTarget = nullptr;
+	float BestScore = TNumericLimits<float>::Max();
+	for (AActor* Candidate : Candidates)
+	{
+		if (Candidate == Ignore || !IsValidLockOnTarget(Candidate, LockOnRadius)) continue;
+
+		const FVector ToCandidate = Candidate->GetActorLocation() - ViewLocation;
+		const float AngleDegrees = FMath::RadiansToDegrees(FMath::Acos(FVector::DotProduct(ViewForward, ToCandidate.GetSafeNormal())));
+		if (AngleDegrees > LockOnMaxAngle) continue;
+
+		// Skip targets hidden behind walls
+		FCollisionQueryParams Params(SCENE_QUERY_STAT(LockOnLineOfSight), false, this);
+		Params.AddIgnoredActor(Candidate);
+		FHitResult Hit;
+		if (GetWorld()->LineTraceSingleByChannel(Hit, ViewLocation, Candidate->GetActorLocation(), ECollisionChannel::ECC_Visibility, Params)) continue;
+
+		// Prefer what's closest to the screen center, then what's closest to the player
+		const float DistanceFraction = FVector::Dist(Candidate->GetActorLocation(), GetActorLocation()) / LockOnRadius;
+		const float Score = AngleDegrees + 20.f * DistanceFraction;
+		if (Score < BestScore)
+		{
+			BestScore = Score;
+			BestTarget = Candidate;
+		}
+	}
+	return BestTarget;
+}
+
+void ASlashCharacter::UpdateLockOnCamera(float DeltaTime)
+{
+	if (!bLockedOn) return;
+
+	AActor* Target = LockedTarget.Get();
+	if (!IsValidLockOnTarget(Target, LockOnBreakDistance))
+	{
+		// Target died or got away: move on to the next enemy in view, if any
+		AActor* NextTarget = (ActionState != EActionState::EAS_Dead) ? FindLockOnTarget(Target) : nullptr;
+		if (NextTarget)
+		{
+			LockOnTo(NextTarget);
+		}
+		else
+		{
+			ClearLockOn();
+		}
+		return;
+	}
+
+	if (Controller)
+	{
+		FRotator Desired = (Target->GetActorLocation() - GetActorLocation()).Rotation();
+		Desired.Pitch = LockOnCameraPitch;
+		Desired.Roll = 0.f;
+		Controller->SetControlRotation(FMath::RInterpTo(Controller->GetControlRotation(), Desired, DeltaTime, LockOnCameraSpeed));
+	}
+}
+
+void ASlashCharacter::UpdateRotationMode()
+{
+	// Face the locked target (strafe) unless sprinting, which turns toward the run direction
+	const bool bFaceTarget = bLockedOn && !bIsSprinting;
+	GetCharacterMovement()->bOrientRotationToMovement = !bFaceTarget;
+	GetCharacterMovement()->bUseControllerDesiredRotation = bFaceTarget;
 }
 
 void ASlashCharacter::EquipWeapon(AWeapon* Weapon)
@@ -347,6 +528,7 @@ void ASlashCharacter::Die_Implementation()
 {
 	Super::Die_Implementation();
 	StopSprint();
+	ClearLockOn();
 
 	ActionState = EActionState::EAS_Dead;
 	DisableMeshCollision();

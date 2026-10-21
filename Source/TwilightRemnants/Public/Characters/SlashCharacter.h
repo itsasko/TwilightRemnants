@@ -25,6 +25,7 @@ class TWILIGHTREMNANTS_API ASlashCharacter : public ABaseCharacter, public IPick
 
 public:
 	ASlashCharacter();
+	virtual void Tick(float DeltaTime) override;
 	virtual void SetupPlayerInputComponent(class UInputComponent* PlayerInputComponent) override;
 	virtual void Jump() override;
 	virtual void NotifyControllerChanged() override;
@@ -43,6 +44,20 @@ protected:
 	void StartSprint();
 	void StopSprint();
 	void DrainSprintStamina();
+	void UpdateSprintAnimation();
+
+	// Target lock-on
+	void ToggleLockOn();
+	void LockOnTo(AActor* Target);
+	void ClearLockOn();
+	AActor* FindLockOnTarget(const AActor* Ignore = nullptr) const;
+	bool IsValidLockOnTarget(const AActor* Target, float MaxDistance) const;
+	void UpdateLockOnCamera(float DeltaTime);
+	void UpdateRotationMode();
+
+	/** Called when the locked target changes (nullptr when unlocked), for UI or effects in Blueprint. */
+	UFUNCTION(BlueprintImplementableEvent, Category = "Combat|Lock On")
+	void OnLockOnTargetChanged(AActor* NewTarget);
 
 	// Combat
 	void EquipWeapon(AWeapon* Weapon);
@@ -88,6 +103,9 @@ private:
 	UPROPERTY(EditDefaultsOnly, Category = Input)
 	TObjectPtr<UInputAction> SprintAction;
 
+	UPROPERTY(EditDefaultsOnly, Category = Input)
+	TObjectPtr<UInputAction> LockOnAction;
+
 	// Sprint (hold Shift)
 	UPROPERTY(EditDefaultsOnly, Category = "Movement|Sprint")
 	float SprintSpeed = 900.f;
@@ -96,9 +114,44 @@ private:
 	UPROPERTY(EditDefaultsOnly, Category = "Movement|Sprint")
 	float SprintStaminaPerSecond = 10.f;
 
+	/** Looping run played through DefaultSlot while sprinting on the ground with nothing else going on. */
+	UPROPERTY(EditDefaultsOnly, Category = "Movement|Sprint")
+	TObjectPtr<UAnimMontage> SprintMontage;
+
+	/** Used instead of SprintMontage while a weapon is in hand. */
+	UPROPERTY(EditDefaultsOnly, Category = "Movement|Sprint")
+	TObjectPtr<UAnimMontage> ArmedSprintMontage;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Movement|Sprint")
+	float SprintMontagePlayRate = 1.f;
+
 	float WalkSpeed = 0.f;
 	bool bIsSprinting = false;
 	FTimerHandle SprintStaminaTimer;
+
+	// Target lock-on (Middle Mouse / Tab)
+	/** Enemies farther than this can't be locked onto. */
+	UPROPERTY(EditDefaultsOnly, Category = "Combat|Lock On")
+	float LockOnRadius = 1500.f;
+
+	/** The lock breaks when the target gets farther than this. */
+	UPROPERTY(EditDefaultsOnly, Category = "Combat|Lock On")
+	float LockOnBreakDistance = 2000.f;
+
+	/** Only enemies within this angle of the camera's forward direction are candidates. */
+	UPROPERTY(EditDefaultsOnly, Category = "Combat|Lock On")
+	float LockOnMaxAngle = 60.f;
+
+	/** How quickly the camera turns toward the target. */
+	UPROPERTY(EditDefaultsOnly, Category = "Combat|Lock On")
+	float LockOnCameraSpeed = 8.f;
+
+	/** Camera pitch while locked on, in degrees (negative looks down at the target). */
+	UPROPERTY(EditDefaultsOnly, Category = "Combat|Lock On")
+	float LockOnCameraPitch = -15.f;
+
+	TWeakObjectPtr<AActor> LockedTarget;
+	bool bLockedOn = false;
 
 	// Character Components
 	UPROPERTY(VisibleAnywhere)
@@ -142,4 +195,7 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "Movement|Sprint")
 	bool IsSprinting() const { return bIsSprinting; }
+
+	UFUNCTION(BlueprintPure, Category = "Combat|Lock On")
+	AActor* GetLockedTarget() const { return LockedTarget.Get(); }
 };

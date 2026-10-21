@@ -211,6 +211,20 @@ void AEnemy::PatrolTimerFinished()
 	MoveToTarget(PatrolTarget);
 }
 
+void AEnemy::SetLockedOn(bool bLockedOn)
+{
+	if (IsDead()) return;
+	if (bLockedOn)
+	{
+		ShowHealthBar();
+	}
+	else if (CombatTarget == nullptr)
+	{
+		// Keep the bar while the enemy is still fighting
+		HideHealthBar();
+	}
+}
+
 void AEnemy::HideHealthBar()
 {
 	if (HealthBarWidget)

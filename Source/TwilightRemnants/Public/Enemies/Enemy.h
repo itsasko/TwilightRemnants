@@ -23,6 +23,9 @@ public:
 	virtual void Tick(float DeltaTime) override;
 	virtual void Destroyed() override;
 
+	/** The player locked on (or released): show the health bar as the lock-on indicator. */
+	void SetLockedOn(bool bLockedOn);
+
 protected:
 	virtual void BeginPlay() override;
 
