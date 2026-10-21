@@ -16,7 +16,7 @@ public:
 	virtual void Tick(float DeltaTime) override;
 
 	UPROPERTY(VisibleAnywhere)
-	UStaticMeshComponent* CatOiiaMesh;
+	TObjectPtr<UStaticMeshComponent> CatOiiaMesh;
 protected:
 	virtual void BeginPlay() override;
 	float RotationSpeed = 300.f;

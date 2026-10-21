@@ -1,8 +1,9 @@
 ﻿#include "Enemies/Enemy.h"
-#include "AIController.h"
+#include "Enemies/EnemyAIController.h"
+#include "Perception/AIPerceptionComponent.h"
+#include "Perception/AISense_Sight.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
-#include "Perception/PawnSensingComponent.h"
 #include "Components/AttributeComponent.h"
 #include "HUD/HealthBarComponent.h"
 #include "Navigation/PathFollowingComponent.h"
@@ -27,9 +28,7 @@ AEnemy::AEnemy()
 	bUseControllerRotationYaw = false;
 	bUseControllerRotationRoll = false;
 
-	PawnSensing = CreateDefaultSubobject<UPawnSensingComponent>(TEXT("PawnSensing"));
-	PawnSensing->SightRadius = 4000.f;
-	PawnSensing->SetPeripheralVisionAngle(45.f);
+	AIControllerClass = AEnemyAIController::StaticClass();
 }
 
 void AEnemy::Tick(float DeltaTime)
@@ -43,6 +42,7 @@ void AEnemy::Tick(float DeltaTime)
 	else
 	{
 		CheckPatrolTarget();
+		CheckPerceivedTargets();
 	}
 }
 
@@ -119,11 +119,6 @@ void AEnemy::BeginPlay()
 {
 	Super::BeginPlay();
 	Tags.Add(FName("Enemy"));
-	if (PawnSensing)
-	{
-		PawnSensing->OnSeePawn.RemoveDynamic(this, &AEnemy::PawnSeen);
-		PawnSensing->OnSeePawn.AddDynamic(this, &AEnemy::PawnSeen);
-	}
 	InitializeEnemy();
 }
 
@@ -200,6 +195,10 @@ void AEnemy::HandleDamage(float DamageAmount)
 void AEnemy::InitializeEnemy()
 {
 	EnemyController = Cast<AAIController>(GetController());
+	if (EnemyController && EnemyController->GetPerceptionComponent())
+	{
+		EnemyController->GetPerceptionComponent()->OnTargetPerceptionUpdated.AddUniqueDynamic(this, &AEnemy::OnTargetPerceived);
+	}
 	MoveToTarget(PatrolTarget);
 	HideHealthBar();
 	SpawnDefaultWeapon();
@@ -387,6 +386,8 @@ void AEnemy::SpawnDefaultWeapon()
 
 void AEnemy::PawnSeen(APawn* SeenPawn)
 {
+	if (SeenPawn == nullptr) return;
+
 	const bool bShouldChaseTarget =
 		EnemyState != EEnemyState::EES_Dead &&
 		EnemyState != EEnemyState::EES_Chasing &&
@@ -399,5 +400,30 @@ void AEnemy::PawnSeen(APawn* SeenPawn)
 		CombatTarget = SeenPawn;
 		ClearPatrolTimer();
 		ChaseTarget();
+	}
+}
+
+void AEnemy::OnTargetPerceived(AActor* Actor, FAIStimulus Stimulus)
+{
+	if (!Stimulus.WasSuccessfullySensed()) return;
+	if (APawn* SeenPawn = Cast<APawn>(Actor))
+	{
+		PawnSeen(SeenPawn);
+	}
+}
+
+void AEnemy::CheckPerceivedTargets()
+{
+	// Perception only reports changes, so re-check targets still in sight after losing interest
+	if (EnemyController == nullptr || EnemyController->GetPerceptionComponent() == nullptr) return;
+
+	TArray<AActor*> PerceivedActors;
+	EnemyController->GetPerceptionComponent()->GetCurrentlyPerceivedActors(UAISense_Sight::StaticClass(), PerceivedActors);
+	for (AActor* Actor : PerceivedActors)
+	{
+		if (APawn* SeenPawn = Cast<APawn>(Actor))
+		{
+			PawnSeen(SeenPawn);
+		}
 	}
 }

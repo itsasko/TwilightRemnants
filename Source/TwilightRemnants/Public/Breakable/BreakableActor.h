@@ -21,10 +21,10 @@ protected:
 	virtual void BeginPlay() override;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Destruction")
-	UGeometryCollectionComponent* GeometryCollection;
+	TObjectPtr<UGeometryCollectionComponent> GeometryCollection;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadWrite)
-	class UCapsuleComponent* Capsule;
+	TObjectPtr<class UCapsuleComponent> Capsule;
 private:	
 	
 	UPROPERTY(EditAnywhere, Category= "Brakable Properties")

@@ -19,8 +19,9 @@ public:
 	virtual void NativeUpdateAnimation(float DeltaTime) override;
 
 	UPROPERTY(BlueprintReadOnly)
-	ASlashCharacter* SlashCharacter;
-	UCharacterMovementComponent* SlashCharacterMovement;
+	TObjectPtr<ASlashCharacter> SlashCharacter;
+	UPROPERTY()
+	TObjectPtr<UCharacterMovementComponent> SlashCharacterMovement;
 
 	UPROPERTY(BlueprintReadOnly, Category = Movement)
 	float GroundSpeed;
@@ -35,5 +36,5 @@ public:
 	EActionState ActionState;
 
 	UPROPERTY(BlueprintReadOnly, Category = Movement)
-	TEnumAsByte<EDeathPose> DeathPose;
+	EDeathPose DeathPose = EDeathPose::EDP_Death1;
 };

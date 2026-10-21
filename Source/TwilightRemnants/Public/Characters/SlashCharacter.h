@@ -16,6 +16,9 @@ class ASoul;
 class UAnimMontage;
 class USlashOverlay;
 class ATreasure;
+class UInputMappingContext;
+class UInputAction;
+struct FInputActionValue;
 
 UCLASS()
 class TWILIGHTREMNANTS_API ASlashCharacter : public ABaseCharacter, public IPickupInterface
@@ -27,6 +30,7 @@ public:
 	virtual void Tick(float DeltaTime) override;
 	virtual void SetupPlayerInputComponent(class UInputComponent* PlayerInputComponent) override;
 	virtual void Jump() override;
+	virtual void NotifyControllerChanged() override;
 
 	virtual float TakeDamage(float DamageAmount, struct FDamageEvent const& DamageEvent, class AController* EventInstigator, AActor* DamageCauser) override;
 	virtual void GetHit_Implementation(const FVector& ImpactPoint, AActor* Hitter) override;
@@ -37,10 +41,8 @@ public:
 protected:
 	// Callbacks for input functions
 	virtual void BeginPlay() override;
-	void MoveForward(float Value);
-	void Turn(float Value);
-	void MoveRight(float Value);
-	void LookUp(float Value);
+	void Move(const FInputActionValue& Value);
+	void Look(const FInputActionValue& Value);
 	void EKeyPressed();
 	virtual void Attack() override;
 	void Dodge();
@@ -63,21 +65,45 @@ private:
 	bool IsUnoccupied();
 	void SetHUDHealth();
 
+	void AddDefaultMappingContext();
+
+	// Enhanced Input
+	UPROPERTY(EditDefaultsOnly, Category = Input)
+	TObjectPtr<UInputMappingContext> DefaultMappingContext;
+
+	UPROPERTY(EditDefaultsOnly, Category = Input)
+	TObjectPtr<UInputAction> MoveAction;
+
+	UPROPERTY(EditDefaultsOnly, Category = Input)
+	TObjectPtr<UInputAction> LookAction;
+
+	UPROPERTY(EditDefaultsOnly, Category = Input)
+	TObjectPtr<UInputAction> JumpAction;
+
+	UPROPERTY(EditDefaultsOnly, Category = Input)
+	TObjectPtr<UInputAction> EquipAction;
+
+	UPROPERTY(EditDefaultsOnly, Category = Input)
+	TObjectPtr<UInputAction> AttackAction;
+
+	UPROPERTY(EditDefaultsOnly, Category = Input)
+	TObjectPtr<UInputAction> DodgeAction;
+
 	// Character Components
 	UPROPERTY(VisibleAnywhere)
-	USpringArmComponent* SpringArm;
+	TObjectPtr<USpringArmComponent> SpringArm;
 
 	UPROPERTY(VisibleAnywhere)
-	UCameraComponent* ViewCamera;
+	TObjectPtr<UCameraComponent> ViewCamera;
 
 	UPROPERTY(VisibleAnywhere, Category = Hair)
-	UGroomComponent* Hair;
+	TObjectPtr<UGroomComponent> Hair;
 
 	UPROPERTY(VisibleInstanceOnly)
-	AItem* OverlappingItem;
+	TObjectPtr<AItem> OverlappingItem;
 
 	UPROPERTY(EditDefaultsOnly, Category = Montages)
-	UAnimMontage* EquipMontage;
+	TObjectPtr<UAnimMontage> EquipMontage;
 
 	UFUNCTION(BlueprintCallable)
 	void AttachWeaponToBack();
@@ -97,7 +123,7 @@ private:
 	EActionState ActionState = EActionState::EAS_Unoccupied;
 
 	UPROPERTY()
-	USlashOverlay* SlashOverlay;
+	TObjectPtr<USlashOverlay> SlashOverlay;
 
 public:
 	FORCEINLINE ECharacterState GetCharacterState() const { return CharacterState; }

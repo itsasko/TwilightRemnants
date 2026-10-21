@@ -13,6 +13,9 @@
 #include "Items/Soul.h"
 #include "Items/Treasure.h"
 #include "HealthKit.h"
+#include "EnhancedInputComponent.h"
+#include "EnhancedInputSubsystems.h"
+#include "InputActionValue.h"
 
 ASlashCharacter::ASlashCharacter()
 {
@@ -55,14 +58,37 @@ void ASlashCharacter::Tick(float DeltaTime)
 void ASlashCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
 {
 	Super::SetupPlayerInputComponent(PlayerInputComponent);
-	PlayerInputComponent->BindAxis(FName("MoveForward"), this, &ASlashCharacter::MoveForward);
-	PlayerInputComponent->BindAxis(FName("MoveRight"), this, &ASlashCharacter::MoveRight);
-	PlayerInputComponent->BindAxis(FName("Turn"), this, &ASlashCharacter::Turn);
-	PlayerInputComponent->BindAxis(FName("LookUp"), this, &ASlashCharacter::LookUp);
-	PlayerInputComponent->BindAction(FName("Jump"), IE_Pressed, this, &ACharacter::Jump);
-	PlayerInputComponent->BindAction(FName("Equip"), IE_Pressed, this, &ASlashCharacter::EKeyPressed);
-	PlayerInputComponent->BindAction(FName("Attack"), IE_Pressed, this, &ASlashCharacter::Attack);
-	PlayerInputComponent->BindAction(FName("Dodge"), IE_Pressed, this, &ASlashCharacter::Dodge);
+
+	UEnhancedInputComponent* EnhancedInput = Cast<UEnhancedInputComponent>(PlayerInputComponent);
+	if (EnhancedInput == nullptr)
+	{
+		UE_LOG(LogTemp, Error, TEXT("%s needs an EnhancedInputComponent; check DefaultInputComponentClass in DefaultInput.ini"), *GetName());
+		return;
+	}
+
+	if (MoveAction) EnhancedInput->BindAction(MoveAction, ETriggerEvent::Triggered, this, &ASlashCharacter::Move);
+	if (LookAction) EnhancedInput->BindAction(LookAction, ETriggerEvent::Triggered, this, &ASlashCharacter::Look);
+	if (JumpAction) EnhancedInput->BindAction(JumpAction, ETriggerEvent::Started, this, &ASlashCharacter::Jump);
+	if (EquipAction) EnhancedInput->BindAction(EquipAction, ETriggerEvent::Started, this, &ASlashCharacter::EKeyPressed);
+	if (AttackAction) EnhancedInput->BindAction(AttackAction, ETriggerEvent::Started, this, &ASlashCharacter::Attack);
+	if (DodgeAction) EnhancedInput->BindAction(DodgeAction, ETriggerEvent::Started, this, &ASlashCharacter::Dodge);
+}
+
+void ASlashCharacter::NotifyControllerChanged()
+{
+	Super::NotifyControllerChanged();
+	AddDefaultMappingContext();
+}
+
+void ASlashCharacter::AddDefaultMappingContext()
+{
+	const APlayerController* PlayerController = Cast<APlayerController>(GetController());
+	if (PlayerController == nullptr || DefaultMappingContext == nullptr) return;
+
+	if (UEnhancedInputLocalPlayerSubsystem* Subsystem = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(PlayerController->GetLocalPlayer()))
+	{
+		Subsystem->AddMappingContext(DefaultMappingContext, 0);
+	}
 }
 
 void ASlashCharacter::Jump()
@@ -148,39 +174,26 @@ void ASlashCharacter::BeginPlay()
 	InitializeSlashOverlay();
 }
 
-void ASlashCharacter::MoveForward(float Value)
+void ASlashCharacter::Move(const FInputActionValue& Value)
 {
 	if (ActionState != EActionState::EAS_Unoccupied) return;
-	if (Controller && (Value != 0.f))
-	{
-		const FRotator ControlRotation = GetControlRotation();
-		const FRotator YawRotation(0.f, ControlRotation.Yaw, 0.f);
 
-		const FVector Direction = FRotationMatrix(YawRotation).GetUnitAxis(EAxis::X);
-		AddMovementInput(Direction, Value);
+	// X = right, Y = forward
+	const FVector2D MovementVector = Value.Get<FVector2D>();
+	if (Controller && !MovementVector.IsZero())
+	{
+		const FRotator YawRotation(0.f, GetControlRotation().Yaw, 0.f);
+		const FRotationMatrix YawMatrix(YawRotation);
+		AddMovementInput(YawMatrix.GetUnitAxis(EAxis::X), MovementVector.Y);
+		AddMovementInput(YawMatrix.GetUnitAxis(EAxis::Y), MovementVector.X);
 	}
 }
 
-void ASlashCharacter::MoveRight(float Value)
+void ASlashCharacter::Look(const FInputActionValue& Value)
 {
-	if (ActionState != EActionState::EAS_Unoccupied) return;
-	if (Controller && (Value != 0.f))
-	{
-		const FRotator ControlRotation = GetControlRotation();
-		const FRotator YawRotation(0.f, ControlRotation.Yaw, 0.f);
-		const FVector Direction = FRotationMatrix(YawRotation).GetUnitAxis(EAxis::Y);
-		AddMovementInput(Direction, Value);
-	}
-}
-
-void ASlashCharacter::Turn(float Value)
-{
-	AddControllerYawInput(Value);
-}
-
-void ASlashCharacter::LookUp(float Value)
-{
-	AddControllerPitchInput(Value);
+	const FVector2D LookAxisVector = Value.Get<FVector2D>();
+	AddControllerYawInput(LookAxisVector.X);
+	AddControllerPitchInput(LookAxisVector.Y);
 }
 
 void ASlashCharacter::EKeyPressed()

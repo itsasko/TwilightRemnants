@@ -5,10 +5,12 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Character.h"
 #include "Characters/BaseCharacter.h"
+#include "Perception/AIPerceptionTypes.h"
 #include "Enemy.generated.h"
 
 class UHealthBarComponent;
-class UPawnSensingComponent;
+class AAIController;
+
 
 UCLASS()
 class TWILIGHTREMNANTS_API AEnemy : public ABaseCharacter
@@ -65,14 +67,14 @@ private:
 	AActor* ChoosePatrolTarget();
 	void SpawnDefaultWeapon();
 
+	void PawnSeen(APawn* SeenPawn);
+	void CheckPerceivedTargets();
+
 	UFUNCTION()
-	void PawnSeen(APawn* SeenPawn); // Callback for OnPawnSeen  in UPawnSensingComponent
+	void OnTargetPerceived(AActor* Actor, FAIStimulus Stimulus); // Callback for OnTargetPerceptionUpdated on the AI controller's perception
 
 	UPROPERTY(VisibleAnywhere)
-	UHealthBarComponent* HealthBarWidget;
-
-	UPROPERTY(VisibleAnywhere)
-	UPawnSensingComponent* PawnSensing;
+	TObjectPtr<UHealthBarComponent> HealthBarWidget;
 
 	UPROPERTY(EditAnywhere)
 	TSubclassOf<class AWeapon> WeaponClass;
@@ -87,13 +89,13 @@ private:
 	double AcceptanceRadius = 50.f;
 
 	UPROPERTY()
-	class AAIController* EnemyController;
+	TObjectPtr<AAIController> EnemyController;
 
 	UPROPERTY(EditInstanceOnly, Category = "AI Navigation")
-	AActor* PatrolTarget;
+	TObjectPtr<AActor> PatrolTarget;
 
 	UPROPERTY(EditInstanceOnly, Category = "AI Navigation")
-	TArray<AActor*> PatrolTargets;
+	TArray<TObjectPtr<AActor>> PatrolTargets;
 
 	UPROPERTY()
 	double PatrolRadius = 200.f;

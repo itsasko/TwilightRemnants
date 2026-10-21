@@ -61,22 +61,22 @@ protected:
 	virtual void DodgeEnd();
 
 	UPROPERTY(VisibleAnywhere, Category = "Weapon")
-	AWeapon* SecondaryEquippedWeapon;
+	TObjectPtr<AWeapon> SecondaryEquippedWeapon;
 
 	UPROPERTY(VisibleAnywhere, Category = Weapon)
-	AWeapon* EquippedWeapon;
+	TObjectPtr<AWeapon> EquippedWeapon;
 
 	UPROPERTY(VisibleAnywhere)
-	UAttributeComponent* Attributes;
+	TObjectPtr<UAttributeComponent> Attributes;
 
 	UPROPERTY(BlueprintReadOnly, Category = Combat)
-	AActor* CombatTarget;
+	TObjectPtr<AActor> CombatTarget;
 
 	UPROPERTY(EditAnywhere, Category = Combat)
 	double WarpTargetDistance = 30.f;
 
 	UPROPERTY(BlueprintReadOnly)
-	TEnumAsByte<EDeathPose> DeathPose;
+	EDeathPose DeathPose = EDeathPose::EDP_Death1;
 
 	int32 PlayTwoHandedAttackMontage();
 private:
@@ -84,25 +84,25 @@ private:
 	int32 PlayRandomMontageSection(UAnimMontage* Montage, const TArray<FName>& SectionNames);
 
 	UPROPERTY(EditAnywhere, Category = Combat)
-	USoundBase* HitSound;
+	TObjectPtr<USoundBase> HitSound;
 
 	UPROPERTY(EditAnywhere, Category = Combat)
-	UParticleSystem* HitParticles;
+	TObjectPtr<UParticleSystem> HitParticles;
 
 	UPROPERTY(EditDefaultsOnly, Category = Combat)
-	UAnimMontage* AttackMontage;
+	TObjectPtr<UAnimMontage> AttackMontage;
 
 	UPROPERTY(EditDefaultsOnly, Category = "Combat")
-	UAnimMontage* TwoHandedAttackMontage;
+	TObjectPtr<UAnimMontage> TwoHandedAttackMontage;
 
 	UPROPERTY(EditDefaultsOnly, Category = Combat)
-	UAnimMontage* HitReactMontage;
+	TObjectPtr<UAnimMontage> HitReactMontage;
 
 	UPROPERTY(EditDefaultsOnly, Category = Combat)
-	UAnimMontage* DeathMontage;
+	TObjectPtr<UAnimMontage> DeathMontage;
 
 	UPROPERTY(EditDefaultsOnly, Category = Combat)
-	UAnimMontage* DodgeMontage;
+	TObjectPtr<UAnimMontage> DodgeMontage;
 
 	UPROPERTY(EditAnywhere, Category = Combat)
 	TArray<FName> AttackMontageSections;
@@ -113,5 +113,5 @@ private:
 	UPROPERTY(EditAnywhere, Category = Combat)
 	TArray<FName> DeathMontageSections;
 public:
-	FORCEINLINE TEnumAsByte<EDeathPose> GetDeathPose() const { return DeathPose; }
+	FORCEINLINE EDeathPose GetDeathPose() const { return DeathPose; }
 };

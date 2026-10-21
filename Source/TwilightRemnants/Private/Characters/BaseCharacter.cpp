@@ -97,10 +97,9 @@ int32 ABaseCharacter::PlayDeathMontage()
 {
 
 	const int32 Selection = PlayRandomMontageSection(DeathMontage, DeathMontageSections);
-	TEnumAsByte<EDeathPose> Pose(Selection);
-	if (Pose < EDeathPose::EDP_MAX)
+	if (Selection >= 0 && Selection < static_cast<int32>(EDeathPose::EDP_MAX))
 	{
-		DeathPose = static_cast<EDeathPose>(Pose);
+		DeathPose = static_cast<EDeathPose>(Selection);
 	}
 	return Selection;
 }

@@ -42,7 +42,7 @@ protected:
 	T Avg(T First, T Second);
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly)
-	UStaticMeshComponent* ItemMesh;
+	TObjectPtr<UStaticMeshComponent> ItemMesh;
 
 	UFUNCTION()
 	virtual void OnSphereOverlap(
@@ -68,19 +68,19 @@ protected:
 	EItemState ItemState = EItemState::EIS_Hovering;
 
 	UPROPERTY(VisibleAnywhere)
-	USphereComponent* Sphere;
+	TObjectPtr<USphereComponent> Sphere;
 
 	UPROPERTY(EditAnywhere)
-	class UNiagaraComponent* ItemEffect;
+	TObjectPtr<class UNiagaraComponent> ItemEffect;
 
 	UPROPERTY(EditAnywhere)
-	USoundBase* PickupSound;
+	TObjectPtr<USoundBase> PickupSound;
 private:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, meta = (AllowPrivateAccess = "true"))
 	float RunningTime = 0;
 
 	UPROPERTY(EditAnywhere)
-	class UNiagaraSystem* PickupEffect;
+	TObjectPtr<class UNiagaraSystem> PickupEffect;
 };
 
 template<typename T>

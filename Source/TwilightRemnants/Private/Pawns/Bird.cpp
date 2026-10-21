@@ -3,6 +3,9 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "Camera/CameraComponent.h"
+#include "EnhancedInputComponent.h"
+#include "EnhancedInputSubsystems.h"
+#include "InputActionValue.h"
 
 ABird::ABird()
 {
@@ -30,21 +33,20 @@ void ABird::BeginPlay()
 	
 }
 
-void ABird::MoveForward(float Value) {
-	if (Controller && (Value != 0.f)) {
-		FVector Forward = GetActorForwardVector();
-		AddMovementInput(Forward, Value);
+void ABird::Move(const FInputActionValue& Value)
+{
+	const FVector2D MovementVector = Value.Get<FVector2D>();
+	if (Controller && MovementVector.Y != 0.f)
+	{
+		AddMovementInput(GetActorForwardVector(), MovementVector.Y);
 	}
 }
 
-void ABird::Turn(float Value)
+void ABird::Look(const FInputActionValue& Value)
 {
-	AddControllerYawInput(Value);
-}
-
-void ABird::LookUp(float Value)
-{
-	AddControllerPitchInput(Value);
+	const FVector2D LookAxisVector = Value.Get<FVector2D>();
+	AddControllerYawInput(LookAxisVector.X);
+	AddControllerPitchInput(LookAxisVector.Y);
 }
 
 void ABird::Tick(float DeltaTime)
@@ -57,8 +59,22 @@ void ABird::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
 {
 	Super::SetupPlayerInputComponent(PlayerInputComponent);
 
-	PlayerInputComponent->BindAxis(FName("MoveForward"), this, &ABird::MoveForward);
-	PlayerInputComponent->BindAxis(FName("Turn"), this, &ABird::Turn);
-	PlayerInputComponent->BindAxis(FName("LookUp"), this, &ABird::LookUp);
+	if (UEnhancedInputComponent* EnhancedInput = Cast<UEnhancedInputComponent>(PlayerInputComponent))
+	{
+		if (MoveAction) EnhancedInput->BindAction(MoveAction, ETriggerEvent::Triggered, this, &ABird::Move);
+		if (LookAction) EnhancedInput->BindAction(LookAction, ETriggerEvent::Triggered, this, &ABird::Look);
+	}
 }
 
+void ABird::NotifyControllerChanged()
+{
+	Super::NotifyControllerChanged();
+
+	const APlayerController* PlayerController = Cast<APlayerController>(GetController());
+	if (PlayerController == nullptr || BirdMappingContext == nullptr) return;
+
+	if (UEnhancedInputLocalPlayerSubsystem* Subsystem = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(PlayerController->GetLocalPlayer()))
+	{
+		Subsystem->AddMappingContext(BirdMappingContext, 0);
+	}
+}
