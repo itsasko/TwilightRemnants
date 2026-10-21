@@ -2,7 +2,6 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Character.h"
-#include "Interfaces/HitInterface.h"
 #include "GameplayTagAssetInterface.h"
 #include "GameplayTagContainer.h"
 #include "Characters/CharacterTypes.h"
@@ -13,18 +12,22 @@ class UAttributeComponent;
 class UAnimMontage;
 
 UCLASS()
-class TWILIGHTREMNANTS_API ABaseCharacter : public ACharacter, public IHitInterface, public IGameplayTagAssetInterface
+class TWILIGHTREMNANTS_API ABaseCharacter : public ACharacter, public IGameplayTagAssetInterface
 {
 	GENERATED_BODY()
 
 public:
 	ABaseCharacter();
 
+	// <AActor> Applies damage, then reacts to the hit or dies. Weapons send FPointDamageEvent so the impact point is known.
+	virtual float TakeDamage(float DamageAmount, struct FDamageEvent const& DamageEvent, class AController* EventInstigator, AActor* DamageCauser) override;
+
 	// <IGameplayTagAssetInterface>
 	virtual void GetOwnedGameplayTags(FGameplayTagContainer& TagContainer) const override { TagContainer = GameplayTags; }
 
 protected:
-	virtual void GetHit_Implementation(const FVector& ImpactPoint, AActor* Hitter) override;
+	/** Hit feedback after damage was applied: hit reaction (or death), sound and particles. Hitter is the attacking character. */
+	virtual void OnHit(const FVector& ImpactPoint, AActor* Hitter);
 	UAnimMontage* GetHitReactMontage() const { return HitReactMontage; }
 	virtual void Attack();
 

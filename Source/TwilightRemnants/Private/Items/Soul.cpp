@@ -2,7 +2,7 @@
 
 
 #include "Items/Soul.h"
-#include "Interfaces/PickupInterface.h"
+#include "Components/AttributeComponent.h"
 #include "Kismet/KismetSystemLibrary.h"
 
 void ASoul::Tick(float DeltaTime)
@@ -42,12 +42,18 @@ void ASoul::BeginPlay()
 	DesiredZ = HitResult.bBlockingHit ? HitResult.ImpactPoint.Z + 50.f : Start.Z;
 }
 
+void ASoul::ApplyPickup(UAttributeComponent* Attributes)
+{
+	if (Attributes)
+	{
+		Attributes->AddSouls(Souls);
+	}
+}
+
 void ASoul::OnSphereOverlap(UPrimitiveComponent* OverlappedComponent, AActor* OtherActor, UPrimitiveComponent* OtherComp, int32 OtherBodyIndex, bool bFromSweep, const FHitResult& SweepResult)
 {
-	TScriptInterface<IPickupInterface> IPickupInterface = OtherActor;
-	if (IPickupInterface)
+	if (TryPickup(OtherActor))
 	{
-		IPickupInterface->AddSouls(this);
 		SpawnPickupSystem();
 		SpawnPickupSound();
 		Destroy();

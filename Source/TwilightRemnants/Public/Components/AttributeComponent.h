@@ -15,6 +15,7 @@ class TWILIGHTREMNANTS_API UAttributeComponent : public UActorComponent
 public:	
 	UAttributeComponent();
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
+	void RegenerateStamina(float DeltaTime);
 
 	FOnAttributePercentChanged OnHealthChanged;
 	FOnAttributePercentChanged OnStaminaChanged;
@@ -23,8 +24,6 @@ public:
 protected:
 	virtual void BeginPlay() override;	
 private:
-	void RegenerateStamina(float DeltaTime);
-
 	// Current Health
 	UPROPERTY(EditAnywhere, Category = "Actor Attributes")
 	float Health;

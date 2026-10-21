@@ -42,6 +42,15 @@ void AItem::OnSphereOverlap(UPrimitiveComponent* OverlappedComponent, AActor* Ot
 	}
 }
 
+bool AItem::TryPickup(AActor* OtherActor)
+{
+	TScriptInterface<IPickupInterface> Collector = OtherActor;
+	if (!Collector) return false;
+
+	Collector->PickupItem(this);
+	return true;
+}
+
 void AItem::SpawnPickupSystem()
 {
 	if (PickupEffect)

@@ -23,7 +23,7 @@ class TWILIGHTREMNANTS_API IPickupInterface
 	// Add interface functions to this class. This is the class that will be inherited to implement this interface.
 public:
 	virtual void SetOverlappingItem(class AItem* Item);
-	virtual void AddSouls(class ASoul* Soul);
-	virtual void AddGold(class ATreasure* Treasure);
-	virtual void AddHealth(class AHealthKit* HealthKit);
+
+	/** Collect Item: it applies its effect (souls, gold, health) to the collector's attributes. */
+	virtual void PickupItem(class AItem* Item);
 };

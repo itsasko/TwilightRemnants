@@ -4,6 +4,7 @@
 #include "Components/AttributeComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Kismet/GameplayStatics.h"
+#include "Engine/DamageEvents.h"
 #include "TwilightRemnantsTags.h"
 
 ABaseCharacter::ABaseCharacter()
@@ -14,7 +15,31 @@ ABaseCharacter::ABaseCharacter()
 	GetCapsuleComponent()->SetCollisionResponseToChannel(ECollisionChannel::ECC_Camera, ECollisionResponse::ECR_Ignore);
 }
 
-void ABaseCharacter::GetHit_Implementation(const FVector& ImpactPoint, AActor* Hitter)
+float ABaseCharacter::TakeDamage(float DamageAmount, FDamageEvent const& DamageEvent, AController* EventInstigator, AActor* DamageCauser)
+{
+	if (!IsAlive()) return 0.f;
+
+	const float ActualDamage = Super::TakeDamage(DamageAmount, DamageEvent, EventInstigator, DamageCauser);
+	HandleDamage(ActualDamage);
+
+	FVector ImpactPoint = GetActorLocation();
+	if (DamageEvent.IsOfType(FPointDamageEvent::ClassID))
+	{
+		ImpactPoint = static_cast<const FPointDamageEvent&>(DamageEvent).HitInfo.ImpactPoint;
+	}
+
+	// The damage causer is the weapon; its owner is the attacking character
+	AActor* Hitter = DamageCauser ? DamageCauser->GetOwner() : nullptr;
+	if (Hitter == nullptr && EventInstigator)
+	{
+		Hitter = EventInstigator->GetPawn();
+	}
+
+	OnHit(ImpactPoint, Hitter);
+	return ActualDamage;
+}
+
+void ABaseCharacter::OnHit(const FVector& ImpactPoint, AActor* Hitter)
 {
 	if (IsAlive())
 	{

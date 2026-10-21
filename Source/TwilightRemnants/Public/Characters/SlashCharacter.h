@@ -12,10 +12,8 @@ class USpringArmComponent;
 class UCameraComponent;
 class UGroomComponent;
 class AItem;
-class ASoul;
 class UAnimMontage;
 class USlashOverlay;
-class ATreasure;
 class UInputMappingContext;
 class UInputAction;
 struct FInputActionValue;
@@ -31,15 +29,12 @@ public:
 	virtual void Jump() override;
 	virtual void NotifyControllerChanged() override;
 
-	virtual float TakeDamage(float DamageAmount, struct FDamageEvent const& DamageEvent, class AController* EventInstigator, AActor* DamageCauser) override;
-	virtual void GetHit_Implementation(const FVector& ImpactPoint, AActor* Hitter) override;
 	virtual void SetOverlappingItem(AItem* Item) override;
-	virtual void AddSouls(class ASoul* Soul);
-	virtual void AddGold(class ATreasure* Treasure) override;
-	virtual void AddHealth(class AHealthKit* HealthKit) override;
+	virtual void PickupItem(AItem* Item) override;
 protected:
 	// Callbacks for input functions
 	virtual void BeginPlay() override;
+	virtual void OnHit(const FVector& ImpactPoint, AActor* Hitter) override;
 	void Move(const FInputActionValue& Value);
 	void Look(const FInputActionValue& Value);
 	void EKeyPressed();

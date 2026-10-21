@@ -1,4 +1,5 @@
 #include "Items/Weapons/Weapon.h"
+#include "Items/Weapons/WeaponData.h"
 #include "Characters/SlashCharacter.h"
 #include "Kismet/GameplayStatics.h"
 #include "Components/SphereComponent.h"
@@ -46,9 +47,19 @@ void AWeapon::Equip(USceneComponent* InParent, FName InSocketName, AActor* NewOw
 	}
 }
 
+const UWeaponData& AWeapon::GetWeaponData() const
+{
+	return WeaponData ? *WeaponData : *GetDefault<UWeaponData>();
+}
+
+void AWeapon::GetOwnedGameplayTags(FGameplayTagContainer& TagContainer) const
+{
+	TagContainer = GetWeaponData().WeaponTags;
+}
+
 bool AWeapon::IsTwoHanded() const
 {
-	return WeaponTags.HasTag(TwilightRemnantsTags::Weapon_TwoHanded);
+	return GetWeaponData().WeaponTags.HasTag(TwilightRemnantsTags::Weapon_TwoHanded);
 }
 
 void AWeapon::DeactivateEmbers()
@@ -69,7 +80,7 @@ void AWeapon::DisableSphereCollision()
 
 void AWeapon::PlayEquipSound()
 {
-	if (EquipSound)
+	if (USoundBase* EquipSound = GetWeaponData().EquipSound)
 	{
 		UGameplayStatics::PlaySoundAtLocation(
 			this,
@@ -101,7 +112,10 @@ void AWeapon::OnBoxOverlap(UPrimitiveComponent* OverlappedComponent, AActor* Oth
 	if (BoxHit.GetActor() && GetInstigator())
 	{
 		if (ActorIsSameType(BoxHit.GetActor())) return;
-		UGameplayStatics::ApplyDamage(BoxHit.GetActor(), Damage, GetInstigator()->GetController(), this, UDamageType::StaticClass());
+
+		// Characters handle hit reactions and death in TakeDamage; breakables react through IHitInterface
+		const FVector HitDirection = (BoxTraceEnd->GetComponentLocation() - BoxTraceStart->GetComponentLocation()).GetSafeNormal();
+		UGameplayStatics::ApplyPointDamage(BoxHit.GetActor(), GetWeaponData().Damage, HitDirection, BoxHit, GetInstigator()->GetController(), this, UDamageType::StaticClass());
 		ExecuteGetHit(BoxHit);
 		CreateFields(BoxHit.ImpactPoint);
 	}
@@ -114,12 +128,12 @@ bool AWeapon::ActorIsSameType(const AActor* OtherActor) const
 		&& TwilightRemnantsTags::ActorHasTag(OtherActor, TwilightRemnantsTags::Faction_Enemy);
 }
 
-void AWeapon::ExecuteGetHit(FHitResult& BoxHit)
+void AWeapon::ExecuteGetHit(const FHitResult& BoxHit)
 {
-	IHitInterface* HitInterface = Cast<IHitInterface>(BoxHit.GetActor());
-	if (HitInterface)
+	AActor* HitActor = BoxHit.GetActor();
+	if (HitActor && HitActor->Implements<UHitInterface>())
 	{
-		HitInterface->Execute_GetHit(BoxHit.GetActor(), BoxHit.ImpactPoint, GetOwner());
+		IHitInterface::Execute_GetHit(HitActor, BoxHit.ImpactPoint, GetOwner());
 	}
 }
 
@@ -145,7 +159,7 @@ void AWeapon::BoxTrace(FHitResult& BoxHit)
 		this,
 		Start,
 		End,
-		BoxTraceExtent,
+		GetWeaponData().BoxTraceExtent,
 		BoxTraceStart->GetComponentRotation(),
 		ETraceTypeQuery::TraceTypeQuery1,
 		false,

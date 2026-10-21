@@ -10,9 +10,6 @@
 #include "Animation/AnimMontage.h"
 #include "HUD/SlashHUD.h"
 #include "HUD/SlashOverlay.h"
-#include "Items/Soul.h"
-#include "Items/Treasure.h"
-#include "Items/HealthKit.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
 #include "InputActionValue.h"
@@ -92,11 +89,11 @@ void ASlashCharacter::Jump()
 	}
 }
 
-void ASlashCharacter::GetHit_Implementation(const FVector& ImpactPoint, AActor* Hitter)
+void ASlashCharacter::OnHit(const FVector& ImpactPoint, AActor* Hitter)
 {
 	if (ActionState == EActionState::EAS_Dead) return;
 
-	Super::GetHit_Implementation(ImpactPoint, Hitter);
+	Super::OnHit(ImpactPoint, Hitter);
 	SetWeaponCollisionEnabled(ECollisionEnabled::NoCollision);
 	if (IsAlive())
 	{
@@ -123,37 +120,12 @@ void ASlashCharacter::SetOverlappingItem(AItem* Item)
 	OverlappingItem = Item;
 }
 
-void ASlashCharacter::AddSouls(class ASoul* Soul)
+void ASlashCharacter::PickupItem(AItem* Item)
 {
-	if (Attributes && Soul)
+	if (Item)
 	{
-		Attributes->AddSouls(Soul->GetSouls());
+		Item->ApplyPickup(Attributes);
 	}
-}
-
-void ASlashCharacter::AddGold(ATreasure* Treasure)
-{
-	if (Attributes && Treasure)
-	{
-		Attributes->AddGold(Treasure->GetGold());
-	}
-}
-
-void ASlashCharacter::AddHealth(AHealthKit* HealthKit)
-{
-	if (Attributes && HealthKit)
-	{
-		Attributes->AddHealth(HealthKit->GetHealth());
-	}
-}
-
-float ASlashCharacter::TakeDamage(float DamageAmount, FDamageEvent const& DamageEvent, AController* EventInstigator, AActor* DamageCauser)
-{
-	if (!IsAlive()) return 0.f;
-
-	HandleDamage(DamageAmount);
-
-	return DamageAmount;
 }
 
 void ASlashCharacter::BeginPlay()

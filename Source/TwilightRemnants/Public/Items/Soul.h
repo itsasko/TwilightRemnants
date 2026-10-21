@@ -20,6 +20,8 @@ public:
 	FORCEINLINE void SetSouls(int32 NumberOfSouls) { Souls = NumberOfSouls; }
 protected:
 	virtual void BeginPlay() override;
+	virtual void ApplyPickup(UAttributeComponent* Attributes) override;
+
 	virtual void OnSphereOverlap(
 		UPrimitiveComponent* OverlappedComponent,
 		AActor* OtherActor,

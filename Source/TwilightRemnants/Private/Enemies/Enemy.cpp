@@ -48,35 +48,6 @@ void AEnemy::Tick(float DeltaTime)
 	}
 }
 
-float AEnemy::TakeDamage(float DamageAmount, FDamageEvent const& DamageEvent, AController* EventInstigator, AActor* DamageCauser)
-{
-	if (IsDead()) return 0.f;
-
-	HandleDamage(DamageAmount);
-	if (EventInstigator && EventInstigator->GetPawn())
-	{
-		CombatTarget = EventInstigator->GetPawn();
-	}
-
-	if (Attributes && Attributes->IsAlive())
-	{
-		if (IsInsideAttackRadius())
-		{
-			EnemyState = EEnemyState::EES_Attacking;
-		}
-		else if (IsOutsideAttackRadius())
-		{
-			ChaseTarget();
-		}
-	}
-	//else
-	//{
-	//	Die();
-	//}
-
-	return DamageAmount;
-}
-
 void AEnemy::Destroyed()
 {
 	if (EquippedWeapon)
@@ -90,15 +61,21 @@ void AEnemy::Destroyed()
 	Super::Destroyed();
 }
 
-void AEnemy::GetHit_Implementation(const FVector& ImpactPoint, AActor* Hitter)
+void AEnemy::OnHit(const FVector& ImpactPoint, AActor* Hitter)
 {
 	if (IsDead()) return;
+
+	// Whoever hit us becomes the target
+	if (APawn* HitterPawn = Cast<APawn>(Hitter))
+	{
+		CombatTarget = HitterPawn;
+	}
 
 	SetWeaponCollisionEnabled(ECollisionEnabled::NoCollision);
 	SetWeaponCollisionEnabled(ECollisionEnabled::NoCollision, true);
 	StopAttackMontage();
 
-	Super::GetHit_Implementation(ImpactPoint, Hitter);
+	Super::OnHit(ImpactPoint, Hitter);
 	if (IsDead()) return;
 
 	ShowHealthBar();

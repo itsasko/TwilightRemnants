@@ -9,6 +9,8 @@ class TWILIGHTREMNANTS_API AHealthKit : public AItem
 {
 	GENERATED_BODY()
 protected:
+	virtual void ApplyPickup(UAttributeComponent* Attributes) override;
+
 	virtual void OnSphereOverlap(
 		UPrimitiveComponent* OverlappedComponent,
 		AActor* OtherActor,

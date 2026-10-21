@@ -11,6 +11,7 @@
 
 class USoundBase;
 class UBoxComponent;
+class UWeaponData;
 
 /**
  * 
@@ -23,7 +24,7 @@ public:
 	AWeapon();
 
 	// <IGameplayTagAssetInterface>
-	virtual void GetOwnedGameplayTags(FGameplayTagContainer& TagContainer) const override { TagContainer = WeaponTags; }
+	virtual void GetOwnedGameplayTags(FGameplayTagContainer& TagContainer) const override;
 
 	bool IsTwoHanded() const;
 	void Equip(USceneComponent* InParent, FName InSocketName, AActor* NewOwner, APawn* NewInstigator, FName InSecondarySocketName = NAME_None);
@@ -32,7 +33,9 @@ public:
 	void PlayEquipSound();
 	void AttachMeshToSocket(USceneComponent* InParent, const FName& InSocketName);
 
-	TArray<AActor*> IgnoredActors;
+	/** Actors already hit during the current swing. Cleared when the weapon box is toggled. */
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<AActor>> IgnoredActors;
 protected:
 	virtual void BeginPlay() override;
 
@@ -48,7 +51,7 @@ protected:
 
 	bool ActorIsSameType(const AActor* OtherActor) const;
 
-	void ExecuteGetHit(FHitResult& BoxHit);
+	void ExecuteGetHit(const FHitResult& BoxHit);
 
 	UFUNCTION(BlueprintImplementableEvent)
 	void CreateFields(const FVector& FieldLocation);
@@ -56,13 +59,13 @@ private:
 
 	void BoxTrace(FHitResult& BoxHit);
 
-	UPROPERTY(EditAnywhere, Category = "Weapon Properties")
-	FVector BoxTraceExtent = FVector(5.f);
+	/** The assigned data asset, or the UWeaponData defaults if none is set. */
+	const UWeaponData& GetWeaponData() const;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Weapon Properties")
+	TObjectPtr<UWeaponData> WeaponData;
 
 	bool bShowBoxDebug = false;
-
-	UPROPERTY(EditAnywhere, Category = "Weapon Properties")
-	TObjectPtr<USoundBase> EquipSound;
 
 	UPROPERTY(VisibleAnywhere, Category = "Weapon Properties")
 	TObjectPtr<UBoxComponent> WeaponBox;
@@ -75,13 +78,6 @@ private:
 
 	UPROPERTY(VisibleAnywhere)
 	TObjectPtr<USceneComponent> BoxTraceEnd;
-
-	UPROPERTY(EditAnywhere, Category = "Weapon Properties")
-	float Damage = 30.f;
-
-	/** Weapon.TwoHanded makes the character hold it with both hands. */
-	UPROPERTY(EditDefaultsOnly, Category = "Weapon Properties")
-	FGameplayTagContainer WeaponTags;
 public:
 	FORCEINLINE UBoxComponent* GetWeaponBox() const { return WeaponBox; }
 };

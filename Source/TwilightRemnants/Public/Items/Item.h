@@ -8,6 +8,7 @@
 
 class USphereComponent;
 class UNiagaraComponent;
+class UAttributeComponent;
 
 enum class EItemState : uint8
 {
@@ -24,6 +25,9 @@ class TWILIGHTREMNANTS_API AItem : public AActor
 public:	
 	AItem();
 	virtual void Tick(float DeltaTime) override;
+
+	/** What collecting this item does. Weapons are equipped instead, so the default does nothing. */
+	virtual void ApplyPickup(UAttributeComponent* Attributes) {}
 protected:
 	virtual void BeginPlay() override;
 
@@ -48,6 +52,9 @@ protected:
 		bool bFromSweep,
 		const FHitResult& SweepResult
 	);
+
+	/** Hands this item to OtherActor if it can collect pickups. Returns true if it was collected. */
+	bool TryPickup(AActor* OtherActor);
 
 	virtual void SpawnPickupSystem();
 	virtual void SpawnPickupSound();
