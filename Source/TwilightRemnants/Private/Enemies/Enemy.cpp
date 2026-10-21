@@ -10,6 +10,8 @@
 #include "Components/WidgetComponent.h"
 #include "Items/Weapons/Weapon.h"
 #include "Items/Soul.h"
+#include "TwilightRemnantsTags.h"
+#include "Characters/SocketNames.h"
 
 AEnemy::AEnemy()
 {
@@ -118,7 +120,7 @@ void AEnemy::GetHit_Implementation(const FVector& ImpactPoint, AActor* Hitter)
 void AEnemy::BeginPlay()
 {
 	Super::BeginPlay();
-	Tags.Add(FName("Enemy"));
+	GameplayTags.AddTag(TwilightRemnantsTags::Faction_Enemy);
 	InitializeEnemy();
 }
 
@@ -165,7 +167,7 @@ void AEnemy::Attack()
 	PlayAttackMontage();
 }
 
-bool AEnemy::CanAttack()
+bool AEnemy::CanAttack() const
 {
 	bool bCanAttack =
 		IsInsideAttackRadius() &&
@@ -182,19 +184,13 @@ void AEnemy::AttackEnd()
 	CheckCombatTarget();
 }
 
-void AEnemy::HandleDamage(float DamageAmount)
-{
-	Super::HandleDamage(DamageAmount);
-
-	if (Attributes && HealthBarWidget)
-	{
-		HealthBarWidget->SetHealthPercent(Attributes->GetHealthPercent());
-	}
-}
-
 void AEnemy::InitializeEnemy()
 {
 	EnemyController = Cast<AAIController>(GetController());
+	if (Attributes && HealthBarWidget)
+	{
+		Attributes->OnHealthChanged.AddUObject(HealthBarWidget.Get(), &UHealthBarComponent::SetHealthPercent);
+	}
 	if (EnemyController && EnemyController->GetPerceptionComponent())
 	{
 		EnemyController->GetPerceptionComponent()->OnTargetPerceptionUpdated.AddUniqueDynamic(this, &AEnemy::OnTargetPerceived);
@@ -274,37 +270,37 @@ void AEnemy::ChaseTarget()
 	MoveToTarget(CombatTarget);
 }
 
-bool AEnemy::IsOutsideCombatRadius()
+bool AEnemy::IsOutsideCombatRadius() const
 {
 	return !InTargetRange(CombatTarget, CombatRadius);
 }
 
-bool AEnemy::IsOutsideAttackRadius()
+bool AEnemy::IsOutsideAttackRadius() const
 {
 	return !InTargetRange(CombatTarget, AttackRadius);
 }
 
-bool AEnemy::IsInsideAttackRadius()
+bool AEnemy::IsInsideAttackRadius() const
 {
 	return InTargetRange(CombatTarget, AttackRadius);
 }
 
-bool AEnemy::IsChasing()
+bool AEnemy::IsChasing() const
 {
 	return EnemyState == EEnemyState::EES_Chasing;
 }
 
-bool AEnemy::IsAttacking()
+bool AEnemy::IsAttacking() const
 {
 	return EnemyState == EEnemyState::EES_Attacking;
 }
 
-bool AEnemy::IsDead()
+bool AEnemy::IsDead() const
 {
 	return EnemyState == EEnemyState::EES_Dead;
 }
 
-bool AEnemy::IsEngaged()
+bool AEnemy::IsEngaged() const
 {
 	return EnemyState == EEnemyState::EES_Engaged;
 }
@@ -326,7 +322,7 @@ void AEnemy::ClearAttackTimer()
 	GetWorldTimerManager().ClearTimer(AttackTimer);
 }
 
-bool AEnemy::InTargetRange(AActor* Target, double Radius)
+bool AEnemy::InTargetRange(const AActor* Target, double Radius) const
 {
 	if (Target == nullptr) return false;
 	const double DistanceToTarget = (Target->GetActorLocation() - GetActorLocation()).Size();
@@ -370,15 +366,15 @@ void AEnemy::SpawnDefaultWeapon()
 	AWeapon* DefaultWeapon = World->SpawnActor<AWeapon>(WeaponClass);
 	if (DefaultWeapon)
 	{
-		DefaultWeapon->Equip(GetMesh(), FName("WeaponSocket"), this, this);
+		DefaultWeapon->Equip(GetMesh(), SocketNames::EnemyWeapon, this, this);
 		EquippedWeapon = DefaultWeapon;
 	}
-	if (GetMesh()->DoesSocketExist(FName("WeaponSocket_Second")))
+	if (GetMesh()->DoesSocketExist(SocketNames::EnemyWeaponSecond))
 	{
 		AWeapon* SecondaryWeapon = World->SpawnActor<AWeapon>(WeaponClass);
 		if (SecondaryWeapon)
 		{
-			SecondaryWeapon->Equip(GetMesh(), FName("WeaponSocket_Second"), this, this);
+			SecondaryWeapon->Equip(GetMesh(), SocketNames::EnemyWeaponSecond, this, this);
 			SecondaryEquippedWeapon = SecondaryWeapon;
 		}
 	}
@@ -392,8 +388,8 @@ void AEnemy::PawnSeen(APawn* SeenPawn)
 		EnemyState != EEnemyState::EES_Dead &&
 		EnemyState != EEnemyState::EES_Chasing &&
 		EnemyState < EEnemyState::EES_Attacking &&
-		SeenPawn->ActorHasTag(FName("EngagebleTarget")) &&
-		!SeenPawn->ActorHasTag(FName("Dead"));
+		TwilightRemnantsTags::ActorHasTag(SeenPawn, TwilightRemnantsTags::Target_Engageable) &&
+		!TwilightRemnantsTags::ActorHasTag(SeenPawn, TwilightRemnantsTags::State_Dead);
 
 	if (bShouldChaseTarget)
 	{

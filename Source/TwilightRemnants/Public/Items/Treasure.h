@@ -3,7 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Item.h"
+#include "Items/Item.h"
 #include "Treasure.generated.h"
 
 /**
@@ -26,7 +26,7 @@ protected:
 
 private:
 
-	UPROPERTY(EditAnywhere, Category = "Soul Properties")
+	UPROPERTY(EditAnywhere, Category = "Treasure Properties")
 	int32 Gold;
 public:
 	FORCEINLINE int32 GetGold() const { return Gold; }

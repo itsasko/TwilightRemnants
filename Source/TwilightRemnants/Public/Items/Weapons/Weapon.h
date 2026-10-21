@@ -3,7 +3,9 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Item.h"
+#include "Items/Item.h"
+#include "GameplayTagAssetInterface.h"
+#include "GameplayTagContainer.h"
 #include "Weapon.generated.h"
 
 
@@ -14,17 +16,21 @@ class UBoxComponent;
  * 
  */
 UCLASS()
-class TWILIGHTREMNANTS_API AWeapon : public AItem
+class TWILIGHTREMNANTS_API AWeapon : public AItem, public IGameplayTagAssetInterface
 {
 	GENERATED_BODY()
 public:
 	AWeapon();
+
+	// <IGameplayTagAssetInterface>
+	virtual void GetOwnedGameplayTags(FGameplayTagContainer& TagContainer) const override { TagContainer = WeaponTags; }
+
+	bool IsTwoHanded() const;
 	void Equip(USceneComponent* InParent, FName InSocketName, AActor* NewOwner, APawn* NewInstigator, FName InSecondarySocketName = NAME_None);
-	void DiactivateEmbers();
+	void DeactivateEmbers();
 	void DisableSphereCollision();
 	void PlayEquipSound();
 	void AttachMeshToSocket(USceneComponent* InParent, const FName& InSocketName);
-	void AttachSecondaryMeshToSocket(USceneComponent* InParent, const FName& InSocketName);
 
 	TArray<AActor*> IgnoredActors;
 protected:
@@ -40,7 +46,7 @@ protected:
 		const FHitResult& SweepResult
 	);
 
-	bool ActorIsSameType(AActor* OtherActor);
+	bool ActorIsSameType(const AActor* OtherActor) const;
 
 	void ExecuteGetHit(FHitResult& BoxHit);
 
@@ -72,6 +78,10 @@ private:
 
 	UPROPERTY(EditAnywhere, Category = "Weapon Properties")
 	float Damage = 30.f;
+
+	/** Weapon.TwoHanded makes the character hold it with both hands. */
+	UPROPERTY(EditDefaultsOnly, Category = "Weapon Properties")
+	FGameplayTagContainer WeaponTags;
 public:
 	FORCEINLINE UBoxComponent* GetWeaponBox() const { return WeaponBox; }
 };

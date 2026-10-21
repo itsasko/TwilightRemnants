@@ -19,13 +19,11 @@ class TWILIGHTREMNANTS_API ABird : public APawn
 
 public:
 	ABird();
-	virtual void Tick(float DeltaTime) override;
 
 	virtual void SetupPlayerInputComponent(class UInputComponent* PlayerInputComponent) override;
 	virtual void NotifyControllerChanged() override;
 
 protected:
-	virtual void BeginPlay() override;
 	void Move(const FInputActionValue& Value);
 	void Look(const FInputActionValue& Value);
 private:

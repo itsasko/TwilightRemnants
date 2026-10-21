@@ -6,6 +6,8 @@
 #include "GameFramework/Actor.h"
 #include "CatOiia.generated.h"
 
+class URotatingMovementComponent;
+
 UCLASS()
 class TWILIGHTREMNANTS_API ACatOiia : public AActor
 {
@@ -13,13 +15,10 @@ class TWILIGHTREMNANTS_API ACatOiia : public AActor
 	
 public:	
 	ACatOiia();
-	virtual void Tick(float DeltaTime) override;
 
 	UPROPERTY(VisibleAnywhere)
 	TObjectPtr<UStaticMeshComponent> CatOiiaMesh;
-protected:
-	virtual void BeginPlay() override;
-	float RotationSpeed = 300.f;
-	
 
+	UPROPERTY(VisibleAnywhere)
+	TObjectPtr<URotatingMovementComponent> RotatingMovement;
 };

@@ -14,12 +14,9 @@ class TWILIGHTREMNANTS_API ABreakableActor : public AActor, public IHitInterface
 	
 public:	
 	ABreakableActor();
-	virtual void Tick(float DeltaTime) override;
 
 	virtual void GetHit_Implementation(const FVector& ImpactPoint, AActor* Hitter) override;
 protected:
-	virtual void BeginPlay() override;
-
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Destruction")
 	TObjectPtr<UGeometryCollectionComponent> GeometryCollection;
 
@@ -27,7 +24,7 @@ protected:
 	TObjectPtr<class UCapsuleComponent> Capsule;
 private:	
 	
-	UPROPERTY(EditAnywhere, Category= "Brakable Properties")
+	UPROPERTY(EditAnywhere, Category = "Breakable Properties")
 	TArray<TSubclassOf<class ATreasure>> TreasureClasses;
 
 	bool bBroken = false;

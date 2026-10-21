@@ -4,6 +4,8 @@
 #include "Components/ActorComponent.h"
 #include "AttributeComponent.generated.h"
 
+DECLARE_MULTICAST_DELEGATE_OneParam(FOnAttributePercentChanged, float /*NewPercent*/);
+DECLARE_MULTICAST_DELEGATE_OneParam(FOnAttributeAmountChanged, int32 /*NewAmount*/);
 
 UCLASS( ClassGroup=(Custom), meta=(BlueprintSpawnableComponent) )
 class TWILIGHTREMNANTS_API UAttributeComponent : public UActorComponent
@@ -13,10 +15,16 @@ class TWILIGHTREMNANTS_API UAttributeComponent : public UActorComponent
 public:	
 	UAttributeComponent();
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
-	void RegenerateStamina(float DeltaTime);
+
+	FOnAttributePercentChanged OnHealthChanged;
+	FOnAttributePercentChanged OnStaminaChanged;
+	FOnAttributeAmountChanged OnGoldChanged;
+	FOnAttributeAmountChanged OnSoulsChanged;
 protected:
 	virtual void BeginPlay() override;	
 private:
+	void RegenerateStamina(float DeltaTime);
+
 	// Current Health
 	UPROPERTY(EditAnywhere, Category = "Actor Attributes")
 	float Health;
@@ -44,8 +52,8 @@ private:
 public:
 	void ReceiveDamage(float Damage);
 	void UseStamina(float StaminaCost);
-	float GetHealthPercent() const { return Health / MaxHealth; }
-	float GetStaminaPercent() const { return Stamina / MaxStamina; }
+	float GetHealthPercent() const { return MaxHealth > 0.f ? Health / MaxHealth : 0.f; }
+	float GetStaminaPercent() const { return MaxStamina > 0.f ? Stamina / MaxStamina : 0.f; }
 	bool IsAlive() const { return Health > 0.f; }
 	void AddSouls(int32 NumberOfSouls);
 	void AddGold(int32 AmountOfGold);

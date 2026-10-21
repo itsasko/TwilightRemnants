@@ -1,6 +1,4 @@
-#include "Item.h"
-#include "../TwilightRemnants.h"
-#include "../DebugMacros.h"
+#include "Items/Item.h"
 #include "Math/TransformVectorized.h"
 #include "Components/SphereComponent.h"
 #include "Interfaces/PickupInterface.h"
@@ -33,11 +31,6 @@ void AItem::BeginPlay()
 float AItem::TransformedSin()
 {
 	return Amplitude * FMath::Sin(RunningTime * TimeConstant);
-}
-
-float AItem::TransformedCos()
-{
-	return Amplitude * FMath::Cos(RunningTime * TimeConstant);
 }
 
 void AItem::OnSphereOverlap(UPrimitiveComponent* OverlappedComponent, AActor* OtherActor, UPrimitiveComponent* OtherComp, int32 OtherBodyIndex, bool bFromSweep, const FHitResult& SweepResult)
@@ -76,7 +69,6 @@ void AItem::SpawnPickupSound()
 
 void AItem::OnSphereEndOverlap(UPrimitiveComponent* OverlappedComponent, AActor* OtherActor, UPrimitiveComponent* OtherComp, int32 OtherBodyIndex)
 {
-	// IPickupInterface* IPickupInterface = Cast<IPickupInterface>(OtherActor);
 	TScriptInterface<IPickupInterface> IPickupInterface = OtherActor;
 	if (IPickupInterface)
 	{
@@ -87,11 +79,16 @@ void AItem::OnSphereEndOverlap(UPrimitiveComponent* OverlappedComponent, AActor*
 void AItem::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
+	const float PreviousTime = RunningTime;
 	RunningTime += DeltaTime;
 
-	if(ItemState == EItemState::EIS_Hovering)
+	if (ItemState == EItemState::EIS_Hovering && TimeConstant != 0.f)
 	{
-		const float Z = TransformedSin();
+		// Amplitude was tuned as a per-frame offset at 60 fps; move by the integral of that
+		// motion over this frame so the bob looks the same at any frame rate.
+		constexpr float TunedFrameRate = 60.f;
+		const float Scale = Amplitude * TunedFrameRate / TimeConstant;
+		const float Z = Scale * (FMath::Cos(PreviousTime * TimeConstant) - FMath::Cos(RunningTime * TimeConstant));
 		AddActorWorldOffset(FVector(0.f, 0.f, Z), true);
 	}
 }

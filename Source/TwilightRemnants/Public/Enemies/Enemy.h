@@ -11,7 +11,6 @@
 class UHealthBarComponent;
 class AAIController;
 
-
 UCLASS()
 class TWILIGHTREMNANTS_API AEnemy : public ABaseCharacter
 {
@@ -34,8 +33,7 @@ protected:
 	virtual void Die_Implementation() override;
 	void SpawnSoul();
 	virtual void Attack() override;
-	virtual bool CanAttack() override;
-	virtual void HandleDamage(float DamageAmount) override;
+	virtual bool CanAttack() const override;
 	virtual void AttackEnd() override;
 
 	UPROPERTY(BlueprintReadOnly)
@@ -49,20 +47,20 @@ private:
 	void LoseInterest();
 	void StartPatrolling();
 	void ChaseTarget();
-	bool IsOutsideCombatRadius();
-	bool IsOutsideAttackRadius();
-	bool IsInsideAttackRadius();
-	bool IsChasing();
-	bool IsAttacking();
-	bool IsDead();
-	bool IsEngaged();
+	bool IsOutsideCombatRadius() const;
+	bool IsOutsideAttackRadius() const;
+	bool IsInsideAttackRadius() const;
+	bool IsChasing() const;
+	bool IsAttacking() const;
+	bool IsDead() const;
+	bool IsEngaged() const;
 	void ClearPatrolTimer();
 	void CheckPatrolTarget();
 	void CheckCombatTarget();
 	void PatrolTimerFinished();
 	void StartAttackTimer();
 	void ClearAttackTimer();
-	bool InTargetRange(AActor* Target, double Radius);
+	bool InTargetRange(const AActor* Target, double Radius) const;
 	void MoveToTarget(AActor* Target);
 	AActor* ChoosePatrolTarget();
 	void SpawnDefaultWeapon();

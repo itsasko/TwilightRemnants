@@ -12,7 +12,6 @@ void ASoul::Tick(float DeltaTime)
 	const double LocationZ = GetActorLocation().Z;
 	if (LocationZ > DesiredZ)
 	{
-		const FVector DeltaLocation = FVector(0.f, 0.f, DriftRate * DeltaTime);
 		AddActorWorldOffset(FVector(0.f, 0.f, DriftRate * DeltaTime));
 	}
 }
@@ -45,7 +44,6 @@ void ASoul::BeginPlay()
 
 void ASoul::OnSphereOverlap(UPrimitiveComponent* OverlappedComponent, AActor* OtherActor, UPrimitiveComponent* OtherComp, int32 OtherBodyIndex, bool bFromSweep, const FHitResult& SweepResult)
 {
-	// IPickupInterface* IPickupInterface = Cast<IPickupInterface>(OtherActor);
 	TScriptInterface<IPickupInterface> IPickupInterface = OtherActor;
 	if (IPickupInterface)
 	{

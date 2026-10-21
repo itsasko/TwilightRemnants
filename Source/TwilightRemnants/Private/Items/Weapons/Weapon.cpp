@@ -6,6 +6,8 @@
 #include "Kismet/KismetSystemLibrary.h"
 #include "Interfaces/HitInterface.h"
 #include "NiagaraComponent.h"
+#include "TwilightRemnantsLog.h"
+#include "TwilightRemnantsTags.h"
 
 AWeapon::AWeapon()
 {
@@ -30,21 +32,26 @@ void AWeapon::Equip(USceneComponent* InParent, FName InSocketName, AActor* NewOw
 	SetInstigator(NewInstigator);
 	AttachMeshToSocket(InParent, InSocketName);
 	DisableSphereCollision();
-	if (!NewOwner->ActorHasTag(FName(TEXT("Enemy"))))
+	if (!TwilightRemnantsTags::ActorHasTag(NewOwner, TwilightRemnantsTags::Faction_Enemy))
 	{
 		PlayEquipSound();
 	}
-	DiactivateEmbers();
+	DeactivateEmbers();
 
 	if (!InSecondarySocketName.IsNone() && SecondaryGripPoint)
 	{
-		UE_LOG(LogTemp, Warning, TEXT("Secondary Socket Name: %s"), *InSecondarySocketName.ToString());
+		UE_LOG(LogTwilightRemnants, Verbose, TEXT("Secondary Socket Name: %s"), *InSecondarySocketName.ToString());
 		FAttachmentTransformRules Rules(EAttachmentRule::SnapToTarget, true);
 		SecondaryGripPoint->AttachToComponent(InParent, Rules, InSecondarySocketName);
 	}
 }
 
-void AWeapon::DiactivateEmbers()
+bool AWeapon::IsTwoHanded() const
+{
+	return WeaponTags.HasTag(TwilightRemnantsTags::Weapon_TwoHanded);
+}
+
+void AWeapon::DeactivateEmbers()
 {
 	if (ItemEffect)
 	{
@@ -100,10 +107,11 @@ void AWeapon::OnBoxOverlap(UPrimitiveComponent* OverlappedComponent, AActor* Oth
 	}
 }
 
-bool AWeapon::ActorIsSameType(AActor* OtherActor)
+bool AWeapon::ActorIsSameType(const AActor* OtherActor) const
 {
 	if (!OtherActor || !GetOwner()) return false;
-	return GetOwner()->ActorHasTag(FName(TEXT("Enemy"))) && OtherActor->ActorHasTag(FName(TEXT("Enemy")));
+	return TwilightRemnantsTags::ActorHasTag(GetOwner(), TwilightRemnantsTags::Faction_Enemy)
+		&& TwilightRemnantsTags::ActorHasTag(OtherActor, TwilightRemnantsTags::Faction_Enemy);
 }
 
 void AWeapon::ExecuteGetHit(FHitResult& BoxHit)

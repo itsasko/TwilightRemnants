@@ -5,21 +5,24 @@
 #include "Components/StaticMeshComponent.h"
 #include "GroomComponent.h"
 #include "Components/AttributeComponent.h"
-#include "Item.h"
+#include "Items/Item.h"
 #include "Items/Weapons/Weapon.h"
 #include "Animation/AnimMontage.h"
 #include "HUD/SlashHUD.h"
 #include "HUD/SlashOverlay.h"
 #include "Items/Soul.h"
 #include "Items/Treasure.h"
-#include "HealthKit.h"
+#include "Items/HealthKit.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
 #include "InputActionValue.h"
+#include "TwilightRemnantsLog.h"
+#include "TwilightRemnantsTags.h"
+#include "Characters/SocketNames.h"
 
 ASlashCharacter::ASlashCharacter()
 {
-	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.bCanEverTick = false;
 
 	GetCharacterMovement()->bOrientRotationToMovement = true;
 	bUseControllerRotationPitch = false;
@@ -45,16 +48,6 @@ ASlashCharacter::ASlashCharacter()
 	Hair->AttachmentName = FString("head");
 }
 
-void ASlashCharacter::Tick(float DeltaTime)
-{
-	Super::Tick(DeltaTime);
-	if (Attributes && SlashOverlay)
-	{
-		Attributes->RegenerateStamina(DeltaTime);
-		SlashOverlay->SetStaminaBarPercent(Attributes->GetStaminaPercent());
-	}
-}
-
 void ASlashCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
 {
 	Super::SetupPlayerInputComponent(PlayerInputComponent);
@@ -62,7 +55,7 @@ void ASlashCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComp
 	UEnhancedInputComponent* EnhancedInput = Cast<UEnhancedInputComponent>(PlayerInputComponent);
 	if (EnhancedInput == nullptr)
 	{
-		UE_LOG(LogTemp, Error, TEXT("%s needs an EnhancedInputComponent; check DefaultInputComponentClass in DefaultInput.ini"), *GetName());
+		UE_LOG(LogTwilightRemnants, Error, TEXT("%s needs an EnhancedInputComponent; check DefaultInputComponentClass in DefaultInput.ini"), *GetName());
 		return;
 	}
 
@@ -132,28 +125,25 @@ void ASlashCharacter::SetOverlappingItem(AItem* Item)
 
 void ASlashCharacter::AddSouls(class ASoul* Soul)
 {
-	if (Attributes && SlashOverlay)
+	if (Attributes && Soul)
 	{
 		Attributes->AddSouls(Soul->GetSouls());
-		SlashOverlay->SetSouls(Attributes->GetSouls());
 	}
 }
 
 void ASlashCharacter::AddGold(ATreasure* Treasure)
 {
-	if (Attributes && SlashOverlay)
+	if (Attributes && Treasure)
 	{
 		Attributes->AddGold(Treasure->GetGold());
-		SlashOverlay->SetGold(Attributes->GetGold());
 	}
 }
 
 void ASlashCharacter::AddHealth(AHealthKit* HealthKit)
 {
-	if (Attributes && SlashOverlay)
+	if (Attributes && HealthKit)
 	{
 		Attributes->AddHealth(HealthKit->GetHealth());
-		SlashOverlay->SetHealthBarPercent(Attributes->GetHealthPercent());
 	}
 }
 
@@ -162,7 +152,6 @@ float ASlashCharacter::TakeDamage(float DamageAmount, FDamageEvent const& Damage
 	if (!IsAlive()) return 0.f;
 
 	HandleDamage(DamageAmount);
-	SetHUDHealth();
 
 	return DamageAmount;
 }
@@ -170,7 +159,7 @@ float ASlashCharacter::TakeDamage(float DamageAmount, FDamageEvent const& Damage
 void ASlashCharacter::BeginPlay()
 {
 	Super::BeginPlay();
-	Tags.Add(FName("EngagebleTarget"));
+	GameplayTags.AddTag(TwilightRemnantsTags::Target_Engageable);
 	InitializeSlashOverlay();
 }
 
@@ -227,7 +216,7 @@ void ASlashCharacter::Attack()
 	Super::Attack();
 	if (CanAttack())
 	{
-		if (CharacterState == ECharacterState::ESC_EquippedTwoHandedWeapon)
+		if (CharacterState == ECharacterState::ECS_EquippedTwoHandedWeapon)
 		{
 			PlayTwoHandedAttackMontage();
 		}
@@ -243,23 +232,22 @@ void ASlashCharacter::Dodge()
 	if (IsOccupied() || !HasEnoughStamina()) return;
 	PlayDodgeMontage();
 	ActionState = EActionState::EAS_Dodge;
-	if (Attributes && SlashOverlay)
+	if (Attributes)
 	{
 		Attributes->UseStamina(Attributes->GetDodgeCost());
-		SlashOverlay->SetStaminaBarPercent(Attributes->GetStaminaPercent());
 	}
 }
 
 void ASlashCharacter::EquipWeapon(AWeapon* Weapon)
 {
-	if (Weapon->Tags.Contains(FName("TwoHanded")))
+	if (Weapon->IsTwoHanded())
 	{
-		Weapon->Equip(GetMesh(), FName("hand_rSocket"), this, this, FName("hand_lSocket"));
-		CharacterState = ECharacterState::ESC_EquippedTwoHandedWeapon;
+		Weapon->Equip(GetMesh(), SocketNames::RightHand, this, this, SocketNames::LeftHand);
+		CharacterState = ECharacterState::ECS_EquippedTwoHandedWeapon;
 	}
 	else
 	{
-		Weapon->Equip(GetMesh(), FName("hand_rSocket"), this, this);
+		Weapon->Equip(GetMesh(), SocketNames::RightHand, this, this);
 		CharacterState = ECharacterState::ECS_EquippedOneHandedWeapon;
 	}
 	OverlappingItem = nullptr;
@@ -277,18 +265,18 @@ void ASlashCharacter::DodgeEnd()
 	ActionState = EActionState::EAS_Unoccupied;
 }
 
-bool ASlashCharacter::CanAttack()
+bool ASlashCharacter::CanAttack() const
 {
 	return ActionState == EActionState::EAS_Unoccupied && CharacterState != ECharacterState::ECS_Unequipped;
 }
 
-bool ASlashCharacter::CanDisarm()
+bool ASlashCharacter::CanDisarm() const
 {
 	return ActionState == EActionState::EAS_Unoccupied 
 		&& CharacterState != ECharacterState::ECS_Unequipped;
 }
 
-bool ASlashCharacter::CanArm()
+bool ASlashCharacter::CanArm() const
 {
 	return ActionState == EActionState::EAS_Unoccupied
 		&& CharacterState == ECharacterState::ECS_Unequipped
@@ -305,9 +293,9 @@ void ASlashCharacter::Disarm()
 void ASlashCharacter::Arm()
 {
 	PlayEquipMontage(FName("Equip"));
-	if (EquippedWeapon->Tags.Contains(FName("TwoHanded")))
+	if (EquippedWeapon->IsTwoHanded())
 	{
-		CharacterState = ECharacterState::ESC_EquippedTwoHandedWeapon;
+		CharacterState = ECharacterState::ECS_EquippedTwoHandedWeapon;
 	}
 	else CharacterState = ECharacterState::ECS_EquippedOneHandedWeapon;
 	ActionState = EActionState::EAS_EquippingWeapon;
@@ -317,7 +305,7 @@ void ASlashCharacter::AttachWeaponToBack()
 {
 	if (EquippedWeapon)
 	{
-		EquippedWeapon->AttachMeshToSocket(GetMesh(), FName("SpineSocket"));
+		EquippedWeapon->AttachMeshToSocket(GetMesh(), SocketNames::Spine);
 	}
 }
 
@@ -325,7 +313,7 @@ void ASlashCharacter::AttachWeaponToHand()
 {
 	if (EquippedWeapon)
 	{
-		EquippedWeapon->AttachMeshToSocket(GetMesh(), FName("hand_rSocket"));
+		EquippedWeapon->AttachMeshToSocket(GetMesh(), SocketNames::RightHand);
 	}
 }
 
@@ -347,12 +335,12 @@ void ASlashCharacter::Die_Implementation()
 	DisableMeshCollision();
 }
 
-bool ASlashCharacter::HasEnoughStamina()
+bool ASlashCharacter::HasEnoughStamina() const
 {
 	return Attributes && Attributes->GetStamina() >= Attributes->GetDodgeCost();
 }
 
-bool ASlashCharacter::IsOccupied()
+bool ASlashCharacter::IsOccupied() const
 {
 	return ActionState != EActionState::EAS_Unoccupied;
 }
@@ -379,23 +367,20 @@ void ASlashCharacter::InitializeSlashOverlay()
 			if (SlashOverlay && Attributes)
 			{
 				SlashOverlay->SetHealthBarPercent(Attributes->GetHealthPercent());
-				SlashOverlay->SetStaminaBarPercent(1.f);
-				SlashOverlay->SetGold(0);
-				SlashOverlay->SetSouls(0);
+				SlashOverlay->SetStaminaBarPercent(Attributes->GetStaminaPercent());
+				SlashOverlay->SetGold(Attributes->GetGold());
+				SlashOverlay->SetSouls(Attributes->GetSouls());
+
+				Attributes->OnHealthChanged.AddUObject(SlashOverlay.Get(), &USlashOverlay::SetHealthBarPercent);
+				Attributes->OnStaminaChanged.AddUObject(SlashOverlay.Get(), &USlashOverlay::SetStaminaBarPercent);
+				Attributes->OnGoldChanged.AddUObject(SlashOverlay.Get(), &USlashOverlay::SetGold);
+				Attributes->OnSoulsChanged.AddUObject(SlashOverlay.Get(), &USlashOverlay::SetSouls);
 			}
 		}
 	}
 }
 
-void ASlashCharacter::SetHUDHealth()
-{
-	if (SlashOverlay && Attributes)
-	{
-		SlashOverlay->SetHealthBarPercent(Attributes->GetHealthPercent());
-	}
-}
-
-bool ASlashCharacter::IsUnoccupied()
+bool ASlashCharacter::IsUnoccupied() const
 {
 	return ActionState == EActionState::EAS_Unoccupied;
 }

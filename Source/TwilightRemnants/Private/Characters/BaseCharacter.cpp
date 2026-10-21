@@ -4,6 +4,7 @@
 #include "Components/AttributeComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Kismet/GameplayStatics.h"
+#include "TwilightRemnantsTags.h"
 
 ABaseCharacter::ABaseCharacter()
 {
@@ -11,11 +12,6 @@ ABaseCharacter::ABaseCharacter()
 
 	Attributes = CreateDefaultSubobject<UAttributeComponent>(TEXT("Attributes"));
 	GetCapsuleComponent()->SetCollisionResponseToChannel(ECollisionChannel::ECC_Camera, ECollisionResponse::ECR_Ignore);
-}
-
-void ABaseCharacter::BeginPlay()
-{
-	Super::BeginPlay();
 }
 
 void ABaseCharacter::GetHit_Implementation(const FVector& ImpactPoint, AActor* Hitter)
@@ -28,11 +24,6 @@ void ABaseCharacter::GetHit_Implementation(const FVector& ImpactPoint, AActor* H
 
 	PlayHitSound(ImpactPoint);
 	SpawnHitParticles(ImpactPoint);
-}
-
-void ABaseCharacter::Tick(float DeltaTime)
-{
-	Super::Tick(DeltaTime);
 }
 
 void ABaseCharacter::PlayHitReactMontage(const FName& SectionName)
@@ -62,7 +53,7 @@ void ABaseCharacter::SetWeaponCollisionEnabled(ECollisionEnabled::Type Collision
 
 void ABaseCharacter::Attack()
 {
-	if (CombatTarget && CombatTarget->ActorHasTag(FName("Dead")))
+	if (CombatTarget && TwilightRemnantsTags::ActorHasTag(CombatTarget, TwilightRemnantsTags::State_Dead))
 	{
 		CombatTarget = nullptr;
 	}
@@ -70,11 +61,11 @@ void ABaseCharacter::Attack()
 
 void ABaseCharacter::Die_Implementation()
 {
-	Tags.Add(FName("Dead"));
+	GameplayTags.AddTag(TwilightRemnantsTags::State_Dead);
 	PlayDeathMontage();
 }
 
-bool ABaseCharacter::CanAttack()
+bool ABaseCharacter::CanAttack() const
 {
 	return false;
 }
@@ -238,7 +229,7 @@ int32 ABaseCharacter::PlayTwoHandedAttackMontage()
 	return PlayRandomMontageSection(TwoHandedAttackMontage, TwoHandedAttackMontageSections);
 }
 
-bool ABaseCharacter::IsAlive()
+bool ABaseCharacter::IsAlive() const
 {
 	return Attributes && Attributes->IsAlive();
 }

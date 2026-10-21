@@ -2,6 +2,8 @@
 
 #include "TwilightRemnants.h"
 #include "Modules/ModuleManager.h"
+#include "TwilightRemnantsLog.h"
+
+DEFINE_LOG_CATEGORY(LogTwilightRemnants);
 
 IMPLEMENT_PRIMARY_GAME_MODULE( FDefaultGameModuleImpl, TwilightRemnants, "TwilightRemnants" );
-

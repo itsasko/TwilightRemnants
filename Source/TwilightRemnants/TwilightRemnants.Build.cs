@@ -9,7 +9,7 @@ public class TwilightRemnants : ModuleRules
 	{
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
 	
-		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "InputCore", "EnhancedInput", "HairStrandsCore", "GeometryCollectionEngine", "Niagara", "UMG", "AIModule", "NavigationSystem" });
+		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "InputCore", "EnhancedInput", "GameplayTags", "HairStrandsCore", "GeometryCollectionEngine", "Niagara", "UMG", "AIModule", "NavigationSystem" });
 
 
         PrivateDependencyModuleNames.AddRange(new string[] {  });

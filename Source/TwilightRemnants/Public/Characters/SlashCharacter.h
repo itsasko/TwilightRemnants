@@ -27,7 +27,6 @@ class TWILIGHTREMNANTS_API ASlashCharacter : public ABaseCharacter, public IPick
 
 public:
 	ASlashCharacter();
-	virtual void Tick(float DeltaTime) override;
 	virtual void SetupPlayerInputComponent(class UInputComponent* PlayerInputComponent) override;
 	virtual void Jump() override;
 	virtual void NotifyControllerChanged() override;
@@ -51,19 +50,18 @@ protected:
 	void EquipWeapon(AWeapon* Weapon);
 	virtual void AttackEnd() override;
 	virtual void DodgeEnd() override;
-	virtual bool CanAttack() override;
-	bool CanDisarm();
-	bool CanArm();
+	virtual bool CanAttack() const override;
+	bool CanDisarm() const;
+	bool CanArm() const;
 	void Disarm();
 	void Arm();
 	void PlayEquipMontage(FName SectionName);
 	virtual void Die_Implementation() override;
-	bool HasEnoughStamina();
-	bool IsOccupied();
+	bool HasEnoughStamina() const;
+	bool IsOccupied() const;
 private:
 	void InitializeSlashOverlay();
-	bool IsUnoccupied();
-	void SetHUDHealth();
+	bool IsUnoccupied() const;
 
 	void AddDefaultMappingContext();
 

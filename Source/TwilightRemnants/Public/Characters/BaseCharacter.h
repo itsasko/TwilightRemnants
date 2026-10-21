@@ -3,6 +3,8 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Character.h"
 #include "Interfaces/HitInterface.h"
+#include "GameplayTagAssetInterface.h"
+#include "GameplayTagContainer.h"
 #include "Characters/CharacterTypes.h"
 #include "BaseCharacter.generated.h"
 
@@ -11,17 +13,17 @@ class UAttributeComponent;
 class UAnimMontage;
 
 UCLASS()
-class TWILIGHTREMNANTS_API ABaseCharacter : public ACharacter, public IHitInterface
+class TWILIGHTREMNANTS_API ABaseCharacter : public ACharacter, public IHitInterface, public IGameplayTagAssetInterface
 {
 	GENERATED_BODY()
 
 public:
 	ABaseCharacter();
-	virtual void Tick(float DeltaTime) override;
+
+	// <IGameplayTagAssetInterface>
+	virtual void GetOwnedGameplayTags(FGameplayTagContainer& TagContainer) const override { TagContainer = GameplayTags; }
 
 protected:
-	virtual void BeginPlay() override;
-
 	virtual void GetHit_Implementation(const FVector& ImpactPoint, AActor* Hitter) override;
 	UAnimMontage* GetHitReactMontage() const { return HitReactMontage; }
 	virtual void Attack();
@@ -34,8 +36,8 @@ protected:
 	void PlayHitSound(const FVector& ImpactPoint);
 	void SpawnHitParticles(const FVector& ImpactPoint);
 	void DisableCapsule();
-	virtual bool CanAttack();
-	bool IsAlive();
+	virtual bool CanAttack() const;
+	bool IsAlive() const;
 	void DisableMeshCollision();
 
 	/* Montage */
@@ -74,6 +76,9 @@ protected:
 
 	UPROPERTY(EditAnywhere, Category = Combat)
 	double WarpTargetDistance = 30.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Gameplay Tags")
+	FGameplayTagContainer GameplayTags;
 
 	UPROPERTY(BlueprintReadOnly)
 	EDeathPose DeathPose = EDeathPose::EDP_Death1;
