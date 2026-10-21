@@ -62,6 +62,11 @@ void ASlashCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComp
 	if (EquipAction) EnhancedInput->BindAction(EquipAction, ETriggerEvent::Started, this, &ASlashCharacter::EKeyPressed);
 	if (AttackAction) EnhancedInput->BindAction(AttackAction, ETriggerEvent::Started, this, &ASlashCharacter::Attack);
 	if (DodgeAction) EnhancedInput->BindAction(DodgeAction, ETriggerEvent::Started, this, &ASlashCharacter::Dodge);
+	if (SprintAction)
+	{
+		EnhancedInput->BindAction(SprintAction, ETriggerEvent::Started, this, &ASlashCharacter::StartSprint);
+		EnhancedInput->BindAction(SprintAction, ETriggerEvent::Completed, this, &ASlashCharacter::StopSprint);
+	}
 }
 
 void ASlashCharacter::NotifyControllerChanged()
@@ -132,6 +137,7 @@ void ASlashCharacter::BeginPlay()
 {
 	Super::BeginPlay();
 	GameplayTags.AddTag(TwilightRemnantsTags::Target_Engageable);
+	WalkSpeed = GetCharacterMovement()->MaxWalkSpeed;
 	InitializeSlashOverlay();
 }
 
@@ -207,6 +213,44 @@ void ASlashCharacter::Dodge()
 	if (Attributes)
 	{
 		Attributes->UseStamina(Attributes->GetDodgeCost());
+	}
+}
+
+void ASlashCharacter::StartSprint()
+{
+	if (bIsSprinting || ActionState == EActionState::EAS_Dead) return;
+	if (Attributes == nullptr || Attributes->GetStamina() <= 0.f) return;
+
+	bIsSprinting = true;
+	GetCharacterMovement()->MaxWalkSpeed = SprintSpeed;
+
+	constexpr float DrainInterval = 0.1f;
+	GetWorldTimerManager().SetTimer(SprintStaminaTimer, this, &ASlashCharacter::DrainSprintStamina, DrainInterval, true);
+}
+
+void ASlashCharacter::StopSprint()
+{
+	GetWorldTimerManager().ClearTimer(SprintStaminaTimer);
+	if (!bIsSprinting) return;
+
+	bIsSprinting = false;
+	GetCharacterMovement()->MaxWalkSpeed = WalkSpeed;
+}
+
+void ASlashCharacter::DrainSprintStamina()
+{
+	if (Attributes == nullptr) return;
+
+	// Only pay for sprinting while actually running on the ground
+	const bool bMoving = GetVelocity().SizeSquared2D() > FMath::Square(10.f) && !GetCharacterMovement()->IsFalling();
+	if (bMoving)
+	{
+		const float Interval = GetWorldTimerManager().GetTimerRate(SprintStaminaTimer);
+		Attributes->UseStamina(SprintStaminaPerSecond * Interval);
+	}
+	if (Attributes->GetStamina() <= 0.f)
+	{
+		StopSprint();
 	}
 }
 
@@ -302,6 +346,7 @@ void ASlashCharacter::PlayEquipMontage(FName SectionName)
 void ASlashCharacter::Die_Implementation()
 {
 	Super::Die_Implementation();
+	StopSprint();
 
 	ActionState = EActionState::EAS_Dead;
 	DisableMeshCollision();

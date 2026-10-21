@@ -40,6 +40,9 @@ protected:
 	void EKeyPressed();
 	virtual void Attack() override;
 	void Dodge();
+	void StartSprint();
+	void StopSprint();
+	void DrainSprintStamina();
 
 	// Combat
 	void EquipWeapon(AWeapon* Weapon);
@@ -82,6 +85,21 @@ private:
 	UPROPERTY(EditDefaultsOnly, Category = Input)
 	TObjectPtr<UInputAction> DodgeAction;
 
+	UPROPERTY(EditDefaultsOnly, Category = Input)
+	TObjectPtr<UInputAction> SprintAction;
+
+	// Sprint (hold Shift)
+	UPROPERTY(EditDefaultsOnly, Category = "Movement|Sprint")
+	float SprintSpeed = 900.f;
+
+	/** Stamina spent per second while sprinting and moving. Stamina still regenerates, so the net drain is lower. */
+	UPROPERTY(EditDefaultsOnly, Category = "Movement|Sprint")
+	float SprintStaminaPerSecond = 10.f;
+
+	float WalkSpeed = 0.f;
+	bool bIsSprinting = false;
+	FTimerHandle SprintStaminaTimer;
+
 	// Character Components
 	UPROPERTY(VisibleAnywhere)
 	TObjectPtr<USpringArmComponent> SpringArm;
@@ -121,4 +139,7 @@ private:
 public:
 	FORCEINLINE ECharacterState GetCharacterState() const { return CharacterState; }
 	FORCEINLINE EActionState GetActionState() const { return ActionState; }
+
+	UFUNCTION(BlueprintPure, Category = "Movement|Sprint")
+	bool IsSprinting() const { return bIsSprinting; }
 };
