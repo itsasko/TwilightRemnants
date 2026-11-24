@@ -41,6 +41,11 @@ protected:
 	void EKeyPressed();
 	virtual void Attack() override;
 	void Dodge();
+	/** Space: dodge while fighting, jump otherwise. */
+	void JumpOrDodge();
+	bool IsInCombat() const;
+	/** Turn toward the attack-assist target while an attack plays (when not locked on). */
+	void UpdateAttackFacing(float DeltaTime);
 	void StartSprint();
 	void StopSprint();
 	void DrainSprintStamina();
@@ -151,6 +156,25 @@ private:
 	float LockOnCameraPitch = -15.f;
 
 	TWeakObjectPtr<AActor> LockedTarget;
+
+	// Attack assist: without lock-on, attacks turn toward the nearest enemy in front
+	/** Enemies within this distance are picked as the attack-assist target. */
+	UPROPERTY(EditDefaultsOnly, Category = "Combat|Attack Assist")
+	float AttackAssistRadius = 500.f;
+
+	/** Only enemies within this angle of where the player is facing or steering are picked. */
+	UPROPERTY(EditDefaultsOnly, Category = "Combat|Attack Assist")
+	float AttackAssistMaxAngle = 90.f;
+
+	/** How quickly the character turns toward the target during an attack. */
+	UPROPERTY(EditDefaultsOnly, Category = "Combat|Attack Assist")
+	float AttackTurnSpeed = 12.f;
+
+	/** Space dodges instead of jumping when an enemy engaging the player is within this distance. */
+	UPROPERTY(EditDefaultsOnly, Category = "Combat")
+	float CombatAwarenessRadius = 1500.f;
+
+	TWeakObjectPtr<AActor> AttackAssistTarget;
 	bool bLockedOn = false;
 
 	// Character Components

@@ -16,6 +16,13 @@
 AEnemy::AEnemy()
 {
 	PrimaryActorTick.bCanEverTick = true;
+	// Patrol and chase decisions don't need to run every frame
+	PrimaryActorTick.TickInterval = 0.1f;
+
+	// Off-screen enemies skip pose updates but keep playing montages, so attack notifies still fire;
+	// distant ones animate at a lower rate
+	GetMesh()->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::OnlyTickMontagesWhenNotRendered;
+	GetMesh()->bEnableUpdateRateOptimizations = true;
 
 	GetMesh()->SetCollisionObjectType(ECollisionChannel::ECC_WorldDynamic);
 	GetMesh()->SetCollisionResponseToChannel(ECollisionChannel::ECC_Visibility, ECollisionResponse::ECR_Block);

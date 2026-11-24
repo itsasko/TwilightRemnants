@@ -21,7 +21,7 @@
 
 ASlashCharacter::ASlashCharacter()
 {
-	// Ticks only to steer the camera while locked on
+	// Ticks to steer the camera while locked on and to turn toward the target during attacks
 	PrimaryActorTick.bCanEverTick = true;
 
 	GetCharacterMovement()->bOrientRotationToMovement = true;
@@ -52,6 +52,7 @@ void ASlashCharacter::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
 	UpdateLockOnCamera(DeltaTime);
+	UpdateAttackFacing(DeltaTime);
 }
 
 void ASlashCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
@@ -67,7 +68,7 @@ void ASlashCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComp
 
 	if (MoveAction) EnhancedInput->BindAction(MoveAction, ETriggerEvent::Triggered, this, &ASlashCharacter::Move);
 	if (LookAction) EnhancedInput->BindAction(LookAction, ETriggerEvent::Triggered, this, &ASlashCharacter::Look);
-	if (JumpAction) EnhancedInput->BindAction(JumpAction, ETriggerEvent::Started, this, &ASlashCharacter::Jump);
+	if (JumpAction) EnhancedInput->BindAction(JumpAction, ETriggerEvent::Started, this, &ASlashCharacter::JumpOrDodge);
 	if (EquipAction) EnhancedInput->BindAction(EquipAction, ETriggerEvent::Started, this, &ASlashCharacter::EKeyPressed);
 	if (AttackAction) EnhancedInput->BindAction(AttackAction, ETriggerEvent::Started, this, &ASlashCharacter::Attack);
 	if (DodgeAction) EnhancedInput->BindAction(DodgeAction, ETriggerEvent::Started, this, &ASlashCharacter::Dodge);
@@ -207,6 +208,30 @@ void ASlashCharacter::Attack()
 	Super::Attack();
 	if (CanAttack())
 	{
+		// Without lock-on, turn toward the closest enemy in front so swings connect
+		if (!bLockedOn)
+		{
+			AttackAssistTarget = nullptr;
+			const FVector Facing = GetLastMovementInputVector().IsNearlyZero() ? GetActorForwardVector() : GetLastMovementInputVector().GetSafeNormal2D();
+			float BestDistance = AttackAssistRadius;
+			TArray<AActor*> Candidates;
+			const TArray<TEnumAsByte<EObjectTypeQuery>> ObjectTypes = { UEngineTypes::ConvertToObjectType(ECollisionChannel::ECC_Pawn) };
+			UKismetSystemLibrary::SphereOverlapActors(this, GetActorLocation(), AttackAssistRadius, ObjectTypes, nullptr, { this }, Candidates);
+			for (AActor* Candidate : Candidates)
+			{
+				if (!IsValidLockOnTarget(Candidate, AttackAssistRadius)) continue;
+				const FVector ToCandidate = (Candidate->GetActorLocation() - GetActorLocation()).GetSafeNormal2D();
+				const float AngleDegrees = FMath::RadiansToDegrees(FMath::Acos(FVector::DotProduct(Facing, ToCandidate)));
+				const float Distance = FVector::Dist2D(Candidate->GetActorLocation(), GetActorLocation());
+				if (AngleDegrees <= AttackAssistMaxAngle && Distance < BestDistance)
+				{
+					BestDistance = Distance;
+					AttackAssistTarget = Candidate;
+				}
+			}
+			CombatTarget = AttackAssistTarget.Get(); // attack motion warping aims at it too
+		}
+
 		if (CharacterState == ECharacterState::ECS_EquippedTwoHandedWeapon)
 		{
 			PlayTwoHandedAttackMontage();
@@ -218,11 +243,64 @@ void ASlashCharacter::Attack()
 		ActionState = EActionState::EAS_Attacking;
 	}
 }
+void ASlashCharacter::JumpOrDodge()
+{
+	if (IsInCombat())
+	{
+		Dodge();
+	}
+	else
+	{
+		Jump();
+	}
+}
+
+bool ASlashCharacter::IsInCombat() const
+{
+	if (bLockedOn) return true;
+
+	// Any living enemy nearby that is after the player
+	TArray<AActor*> Nearby;
+	const TArray<TEnumAsByte<EObjectTypeQuery>> ObjectTypes = { UEngineTypes::ConvertToObjectType(ECollisionChannel::ECC_Pawn) };
+	UKismetSystemLibrary::SphereOverlapActors(this, GetActorLocation(), CombatAwarenessRadius, ObjectTypes, AEnemy::StaticClass(), { const_cast<ASlashCharacter*>(this) }, Nearby);
+	for (const AActor* Actor : Nearby)
+	{
+		const AEnemy* Enemy = Cast<AEnemy>(Actor);
+		if (Enemy && Enemy->GetCombatTarget() == this && !TwilightRemnantsTags::ActorHasTag(Enemy, TwilightRemnantsTags::State_Dead))
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+void ASlashCharacter::UpdateAttackFacing(float DeltaTime)
+{
+	if (bLockedOn || ActionState != EActionState::EAS_Attacking) return;
+
+	const AActor* Target = AttackAssistTarget.Get();
+	if (!IsValidLockOnTarget(Target, AttackAssistRadius * 1.5f)) return;
+
+	FRotator Desired = (Target->GetActorLocation() - GetActorLocation()).Rotation();
+	Desired.Pitch = 0.f;
+	Desired.Roll = 0.f;
+	SetActorRotation(FMath::RInterpTo(GetActorRotation(), Desired, DeltaTime, AttackTurnSpeed));
+}
+
 void ASlashCharacter::Dodge()
 {
 	if (IsOccupied() || !HasEnoughStamina()) return;
+
+	// Roll toward the direction the player is steering
+	const FVector InputDirection = GetLastMovementInputVector().GetSafeNormal2D();
+	if (!InputDirection.IsNearlyZero())
+	{
+		SetActorRotation(InputDirection.Rotation());
+	}
+
 	PlayDodgeMontage();
 	ActionState = EActionState::EAS_Dodge;
+	UpdateRotationMode();
 	if (Attributes)
 	{
 		Attributes->UseStamina(Attributes->GetDodgeCost());
@@ -429,8 +507,8 @@ void ASlashCharacter::UpdateLockOnCamera(float DeltaTime)
 
 void ASlashCharacter::UpdateRotationMode()
 {
-	// Face the locked target (strafe) unless sprinting, which turns toward the run direction
-	const bool bFaceTarget = bLockedOn && !bIsSprinting;
+	// Face the locked target (strafe) unless sprinting or rolling, which keep their own direction
+	const bool bFaceTarget = bLockedOn && !bIsSprinting && ActionState != EActionState::EAS_Dodge;
 	GetCharacterMovement()->bOrientRotationToMovement = !bFaceTarget;
 	GetCharacterMovement()->bUseControllerDesiredRotation = bFaceTarget;
 }
@@ -460,6 +538,7 @@ void ASlashCharacter::DodgeEnd()
 {
 	Super::DodgeEnd();
 	ActionState = EActionState::EAS_Unoccupied;
+	UpdateRotationMode();
 }
 
 bool ASlashCharacter::CanAttack() const

@@ -3,6 +3,8 @@
 UAttributeComponent::UAttributeComponent()
 {
 	PrimaryComponentTick.bCanEverTick = true;
+	// Ticks only while stamina is below max (see UseStamina / RegenerateStamina)
+	PrimaryComponentTick.bStartWithTickEnabled = false;
 }
 
 void UAttributeComponent::BeginPlay()
@@ -22,6 +24,10 @@ void UAttributeComponent::UseStamina(float StaminaCost)
 {
 	Stamina = FMath::Clamp(Stamina - StaminaCost, 0.f, MaxStamina);
 	OnStaminaChanged.Broadcast(GetStaminaPercent());
+	if (Stamina < MaxStamina)
+	{
+		SetComponentTickEnabled(true);
+	}
 }
 
 void UAttributeComponent::AddSouls(int32 NumberOfSouls)
@@ -50,7 +56,11 @@ void UAttributeComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 
 void UAttributeComponent::RegenerateStamina(float DeltaTime)
 {
-	if (Stamina >= MaxStamina) return;
+	if (Stamina >= MaxStamina)
+	{
+		SetComponentTickEnabled(false);
+		return;
+	}
 	Stamina = FMath::Clamp(Stamina + StaminaRegenRate * DeltaTime, 0.f, MaxStamina);
 	OnStaminaChanged.Broadcast(GetStaminaPercent());
 }

@@ -25,6 +25,9 @@ public:
 	// <IGameplayTagAssetInterface>
 	virtual void GetOwnedGameplayTags(FGameplayTagContainer& TagContainer) const override { TagContainer = GameplayTags; }
 
+	/** Who this character is fighting, if anyone. */
+	AActor* GetCombatTarget() const { return CombatTarget; }
+
 protected:
 	/** Hit feedback after damage was applied: hit reaction (or death), sound and particles. Hitter is the attacking character. */
 	virtual void OnHit(const FVector& ImpactPoint, AActor* Hitter);
