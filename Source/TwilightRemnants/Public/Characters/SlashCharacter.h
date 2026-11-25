@@ -32,6 +32,14 @@ public:
 
 	virtual void SetOverlappingItem(AItem* Item) override;
 	virtual void PickupItem(AItem* Item) override;
+
+	/** Start sprinting (what holding Shift does). Speed eases up to SprintSpeed; stamina drains while moving. */
+	UFUNCTION(BlueprintCallable, Category = "Movement|Sprint")
+	void StartSprint();
+
+	/** Stop sprinting; speed eases back down to the walk speed. */
+	UFUNCTION(BlueprintCallable, Category = "Movement|Sprint")
+	void StopSprint();
 protected:
 	// Callbacks for input functions
 	virtual void BeginPlay() override;
@@ -46,10 +54,10 @@ protected:
 	bool IsInCombat() const;
 	/** Turn toward the attack-assist target while an attack plays (when not locked on). */
 	void UpdateAttackFacing(float DeltaTime);
-	void StartSprint();
-	void StopSprint();
 	void DrainSprintStamina();
 	void UpdateSprintAnimation();
+	/** Moves the movement speed cap toward TargetWalkSpeed at the sprint acceleration or deceleration. */
+	void UpdateMovementSpeed(float DeltaTime);
 
 	// Target lock-on
 	void ToggleLockOn();
@@ -130,7 +138,17 @@ private:
 	UPROPERTY(EditDefaultsOnly, Category = "Movement|Sprint")
 	float SprintMontagePlayRate = 1.f;
 
+	/** How fast the speed cap rises to SprintSpeed, in cm/s per second (900 = walk to sprint in about 0.3 s). */
+	UPROPERTY(EditDefaultsOnly, Category = "Movement|Sprint", meta = (ClampMin = "1"))
+	float SprintAcceleration = 900.f;
+
+	/** How fast the speed cap falls back to the walk speed, in cm/s per second. */
+	UPROPERTY(EditDefaultsOnly, Category = "Movement|Sprint", meta = (ClampMin = "1"))
+	float SprintDeceleration = 1200.f;
+
 	float WalkSpeed = 0.f;
+	/** Speed cap the movement component is easing toward (WalkSpeed or SprintSpeed). */
+	float TargetWalkSpeed = 0.f;
 	bool bIsSprinting = false;
 	FTimerHandle SprintStaminaTimer;
 

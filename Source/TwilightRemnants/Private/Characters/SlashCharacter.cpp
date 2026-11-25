@@ -51,6 +51,7 @@ ASlashCharacter::ASlashCharacter()
 void ASlashCharacter::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
+	UpdateMovementSpeed(DeltaTime);
 	UpdateLockOnCamera(DeltaTime);
 	UpdateAttackFacing(DeltaTime);
 }
@@ -149,6 +150,7 @@ void ASlashCharacter::BeginPlay()
 	Super::BeginPlay();
 	GameplayTags.AddTag(TwilightRemnantsTags::Target_Engageable);
 	WalkSpeed = GetCharacterMovement()->MaxWalkSpeed;
+	TargetWalkSpeed = WalkSpeed;
 	InitializeSlashOverlay();
 }
 
@@ -313,7 +315,7 @@ void ASlashCharacter::StartSprint()
 	if (Attributes == nullptr || Attributes->GetStamina() <= 0.f) return;
 
 	bIsSprinting = true;
-	GetCharacterMovement()->MaxWalkSpeed = SprintSpeed;
+	TargetWalkSpeed = SprintSpeed;
 	UpdateRotationMode();
 
 	constexpr float DrainInterval = 0.1f;
@@ -326,7 +328,7 @@ void ASlashCharacter::StopSprint()
 	if (!bIsSprinting) return;
 
 	bIsSprinting = false;
-	GetCharacterMovement()->MaxWalkSpeed = WalkSpeed;
+	TargetWalkSpeed = WalkSpeed;
 	UpdateRotationMode();
 	UpdateSprintAnimation();
 }
@@ -348,6 +350,28 @@ void ASlashCharacter::DrainSprintStamina()
 		return;
 	}
 	UpdateSprintAnimation();
+}
+
+void ASlashCharacter::UpdateMovementSpeed(float DeltaTime)
+{
+	UCharacterMovementComponent* Movement = GetCharacterMovement();
+	if (!FMath::IsNearlyEqual(Movement->MaxWalkSpeed, TargetWalkSpeed))
+	{
+		const float Rate = TargetWalkSpeed > Movement->MaxWalkSpeed ? SprintAcceleration : SprintDeceleration;
+		Movement->MaxWalkSpeed = FMath::FInterpConstantTo(Movement->MaxWalkSpeed, TargetWalkSpeed, DeltaTime, Rate);
+	}
+
+	// Keep the sprint loop's stride in step with the actual speed while it ramps up or down
+	UAnimInstance* AnimInstance = GetMesh()->GetAnimInstance();
+	if (AnimInstance == nullptr || SprintSpeed <= 0.f) return;
+	for (UAnimMontage* Montage : { SprintMontage.Get(), ArmedSprintMontage.Get() })
+	{
+		if (Montage && AnimInstance->Montage_IsPlaying(Montage))
+		{
+			const float SpeedFraction = FMath::Clamp(GetVelocity().Size2D() / SprintSpeed, 0.75f, 1.f);
+			AnimInstance->Montage_SetPlayRate(Montage, SprintMontagePlayRate * SpeedFraction);
+		}
+	}
 }
 
 void ASlashCharacter::UpdateSprintAnimation()
