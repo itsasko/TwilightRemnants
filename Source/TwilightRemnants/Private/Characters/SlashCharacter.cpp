@@ -19,6 +19,16 @@
 #include "Enemies/Enemy.h"
 #include "Kismet/KismetSystemLibrary.h"
 
+namespace
+{
+	/** Angle between two directions in degrees; safe when rounding pushes the dot product past +-1. */
+	float AngleBetweenDegrees(const FVector& DirectionA, const FVector& DirectionB)
+	{
+		const float Dot = FMath::Clamp(FVector::DotProduct(DirectionA, DirectionB), -1.f, 1.f);
+		return FMath::RadiansToDegrees(FMath::Acos(Dot));
+	}
+}
+
 ASlashCharacter::ASlashCharacter()
 {
 	// Ticks to steer the camera while locked on and to turn toward the target during attacks
@@ -216,7 +226,7 @@ void ASlashCharacter::Attack()
 		if (!bLockedOn)
 		{
 			AttackAssistTarget = nullptr;
-			const FVector Facing = GetLastMovementInputVector().IsNearlyZero() ? GetActorForwardVector() : GetLastMovementInputVector().GetSafeNormal2D();
+			const FVector Facing = (GetLastMovementInputVector().IsNearlyZero() ? GetActorForwardVector() : GetLastMovementInputVector()).GetSafeNormal2D();
 			float BestDistance = AttackAssistRadius;
 			TArray<AActor*> Candidates;
 			const TArray<TEnumAsByte<EObjectTypeQuery>> ObjectTypes = { UEngineTypes::ConvertToObjectType(ECollisionChannel::ECC_Pawn) };
@@ -225,7 +235,7 @@ void ASlashCharacter::Attack()
 			{
 				if (!IsValidLockOnTarget(Candidate, AttackAssistRadius)) continue;
 				const FVector ToCandidate = (Candidate->GetActorLocation() - GetActorLocation()).GetSafeNormal2D();
-				const float AngleDegrees = FMath::RadiansToDegrees(FMath::Acos(FVector::DotProduct(Facing, ToCandidate)));
+				const float AngleDegrees = AngleBetweenDegrees(Facing, ToCandidate);
 				const float Distance = FVector::Dist2D(Candidate->GetActorLocation(), GetActorLocation());
 				if (AngleDegrees <= AttackAssistMaxAngle && Distance < BestDistance)
 				{
@@ -481,7 +491,7 @@ AActor* ASlashCharacter::FindLockOnTarget(const AActor* Ignore) const
 		if (Candidate == Ignore || !IsValidLockOnTarget(Candidate, LockOnRadius)) continue;
 
 		const FVector ToCandidate = Candidate->GetActorLocation() - ViewLocation;
-		const float AngleDegrees = FMath::RadiansToDegrees(FMath::Acos(FVector::DotProduct(ViewForward, ToCandidate.GetSafeNormal())));
+		const float AngleDegrees = AngleBetweenDegrees(ViewForward, ToCandidate.GetSafeNormal());
 		if (AngleDegrees > LockOnMaxAngle) continue;
 
 		// Skip targets hidden behind walls
