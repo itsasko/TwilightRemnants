@@ -20,9 +20,8 @@ AEnemy::AEnemy()
 	PrimaryActorTick.TickInterval = 0.1f;
 
 	// Off-screen enemies skip pose updates but keep playing montages, so attack notifies still fire;
-	// distant ones animate at a lower rate
-	GetMesh()->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::OnlyTickMontagesWhenNotRendered;
-	GetMesh()->bEnableUpdateRateOptimizations = true;
+	// distant ones animate at a lower rate. Attacks switch to full updates (see SetAlwaysUpdatePose).
+	SetAlwaysUpdatePose(false);
 
 	GetMesh()->SetCollisionObjectType(ECollisionChannel::ECC_WorldDynamic);
 	GetMesh()->SetCollisionResponseToChannel(ECollisionChannel::ECC_Visibility, ECollisionResponse::ECR_Block);
@@ -113,6 +112,7 @@ void AEnemy::Die_Implementation()
 	Super::Die_Implementation();
 
 	EnemyState = EEnemyState::EES_Dead;
+	SetAlwaysUpdatePose(false);
 	ClearAttackTimer();
 	HideHealthBar();
 	DisableCapsule();
@@ -148,6 +148,7 @@ void AEnemy::Attack()
 	if (CombatTarget == nullptr) return;
 	EnemyState = EEnemyState::EES_Engaged;
 	GetCharacterMovement()->bOrientRotationToMovement = false;
+	SetAlwaysUpdatePose(true);
 	PlayAttackMontage();
 }
 
@@ -165,7 +166,17 @@ void AEnemy::AttackEnd()
 {
 	EnemyState = EEnemyState::EES_NoState;
 	GetCharacterMovement()->bOrientRotationToMovement = true;
+	SetAlwaysUpdatePose(false);
 	CheckCombatTarget();
+}
+
+void AEnemy::SetAlwaysUpdatePose(bool bAlwaysUpdate)
+{
+	USkeletalMeshComponent* MeshComponent = GetMesh();
+	MeshComponent->VisibilityBasedAnimTickOption = bAlwaysUpdate
+		? EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones
+		: EVisibilityBasedAnimTickOption::OnlyTickMontagesWhenNotRendered;
+	MeshComponent->bEnableUpdateRateOptimizations = !bAlwaysUpdate;
 }
 
 void AEnemy::InitializeEnemy()

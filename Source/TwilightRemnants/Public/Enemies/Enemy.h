@@ -43,6 +43,11 @@ protected:
 private:
 	// AI Behavior
 	void InitializeEnemy();
+	/**
+	 * While attacking, the pose must update even off-screen: the weapon's hit box follows the hand bone,
+	 * so a frozen pose would never sweep through the target. Otherwise only montages tick when not rendered.
+	 */
+	void SetAlwaysUpdatePose(bool bAlwaysUpdate);
 	void HideHealthBar();
 	void ShowHealthBar();
 	void LoseInterest();
