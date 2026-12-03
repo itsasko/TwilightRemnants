@@ -237,13 +237,14 @@ void ASlashCharacter::Attack()
 				const FVector ToCandidate = (Candidate->GetActorLocation() - GetActorLocation()).GetSafeNormal2D();
 				const float AngleDegrees = AngleBetweenDegrees(Facing, ToCandidate);
 				const float Distance = FVector::Dist2D(Candidate->GetActorLocation(), GetActorLocation());
-				if (AngleDegrees <= AttackAssistMaxAngle && Distance < BestDistance)
+				if (AngleDegrees <= AttackAssistMaxAngle && Distance < BestDistance && HasLineOfSight(GetActorLocation(), Candidate))
 				{
 					BestDistance = Distance;
 					AttackAssistTarget = Candidate;
 				}
 			}
-			CombatTarget = AttackAssistTarget.Get(); // attack motion warping aims at it too
+			// Motion warping lunges toward CombatTarget, so only hand it over when the target is close
+			CombatTarget = (AttackAssistTarget.IsValid() && BestDistance <= AttackAssistLungeDistance) ? AttackAssistTarget.Get() : nullptr;
 		}
 
 		if (CharacterState == ECharacterState::ECS_EquippedTwoHandedWeapon)
@@ -474,6 +475,14 @@ bool ASlashCharacter::IsValidLockOnTarget(const AActor* Target, float MaxDistanc
 	return FVector::DistSquared(Target->GetActorLocation(), GetActorLocation()) <= FMath::Square(MaxDistance);
 }
 
+bool ASlashCharacter::HasLineOfSight(const FVector& From, const AActor* Target) const
+{
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(TargetLineOfSight), false, this);
+	Params.AddIgnoredActor(Target);
+	FHitResult Hit;
+	return !GetWorld()->LineTraceSingleByChannel(Hit, From, Target->GetActorLocation(), ECollisionChannel::ECC_Visibility, Params);
+}
+
 AActor* ASlashCharacter::FindLockOnTarget(const AActor* Ignore) const
 {
 	TArray<AActor*> Candidates;
@@ -495,10 +504,7 @@ AActor* ASlashCharacter::FindLockOnTarget(const AActor* Ignore) const
 		if (AngleDegrees > LockOnMaxAngle) continue;
 
 		// Skip targets hidden behind walls
-		FCollisionQueryParams Params(SCENE_QUERY_STAT(LockOnLineOfSight), false, this);
-		Params.AddIgnoredActor(Candidate);
-		FHitResult Hit;
-		if (GetWorld()->LineTraceSingleByChannel(Hit, ViewLocation, Candidate->GetActorLocation(), ECollisionChannel::ECC_Visibility, Params)) continue;
+		if (!HasLineOfSight(ViewLocation, Candidate)) continue;
 
 		// Prefer what's closest to the screen center, then what's closest to the player
 		const float DistanceFraction = FVector::Dist(Candidate->GetActorLocation(), GetActorLocation()) / LockOnRadius;

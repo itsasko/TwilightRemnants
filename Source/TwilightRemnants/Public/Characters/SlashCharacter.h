@@ -65,6 +65,8 @@ protected:
 	void ClearLockOn();
 	AActor* FindLockOnTarget(const AActor* Ignore = nullptr) const;
 	bool IsValidLockOnTarget(const AActor* Target, float MaxDistance) const;
+	/** True when nothing blocks the Visibility channel between From and Target. */
+	bool HasLineOfSight(const FVector& From, const AActor* Target) const;
 	void UpdateLockOnCamera(float DeltaTime);
 	void UpdateRotationMode();
 
@@ -183,6 +185,13 @@ private:
 	/** Only enemies within this angle of where the player is facing or steering are picked. */
 	UPROPERTY(EditDefaultsOnly, Category = "Combat|Attack Assist")
 	float AttackAssistMaxAngle = 90.f;
+
+	/**
+	 * The attack only lunges (motion-warps) toward the assist target when it is this close;
+	 * farther targets within AttackAssistRadius just turn the character.
+	 */
+	UPROPERTY(EditDefaultsOnly, Category = "Combat|Attack Assist")
+	float AttackAssistLungeDistance = 250.f;
 
 	/** How quickly the character turns toward the target during an attack. */
 	UPROPERTY(EditDefaultsOnly, Category = "Combat|Attack Assist")
