@@ -49,7 +49,9 @@ protected:
 	void EKeyPressed();
 	virtual void Attack() override;
 	void Dodge();
-	/** Space: dodge while fighting, jump otherwise. */
+	/** True when standing on the ground, free to act and with enough stamina for a roll. */
+	bool CanDodge() const;
+	/** Space: dodge while fighting (if a dodge is possible), jump otherwise. */
 	void JumpOrDodge();
 	bool IsInCombat() const;
 	/** Turn toward the attack-assist target while an attack plays (when not locked on). */

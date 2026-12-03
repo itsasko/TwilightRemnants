@@ -260,7 +260,7 @@ void ASlashCharacter::Attack()
 }
 void ASlashCharacter::JumpOrDodge()
 {
-	if (IsInCombat())
+	if (CanDodge() && IsInCombat())
 	{
 		Dodge();
 	}
@@ -302,9 +302,14 @@ void ASlashCharacter::UpdateAttackFacing(float DeltaTime)
 	SetActorRotation(FMath::RInterpTo(GetActorRotation(), Desired, DeltaTime, AttackTurnSpeed));
 }
 
+bool ASlashCharacter::CanDodge() const
+{
+	return !IsOccupied() && HasEnoughStamina() && !GetCharacterMovement()->IsFalling();
+}
+
 void ASlashCharacter::Dodge()
 {
-	if (IsOccupied() || !HasEnoughStamina()) return;
+	if (!CanDodge()) return;
 
 	// Roll toward the direction the player is steering
 	const FVector InputDirection = GetLastMovementInputVector().GetSafeNormal2D();
