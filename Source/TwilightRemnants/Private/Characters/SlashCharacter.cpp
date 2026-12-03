@@ -115,6 +115,8 @@ void ASlashCharacter::OnHit(const FVector& ImpactPoint, AActor* Hitter)
 	if (IsAlive())
 	{
 		ActionState = EActionState::EAS_HitReaction;
+		// A hit can interrupt a dodge before DodgeEnd fires, so restore lock-on strafing here
+		UpdateRotationMode();
 
 		UAnimInstance* AnimInstance = GetMesh()->GetAnimInstance();
 		if (AnimInstance && GetHitReactMontage())
